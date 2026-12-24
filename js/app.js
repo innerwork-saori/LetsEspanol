@@ -98,7 +98,8 @@
 
   const today = () => Review.dateString(new Date());
   const homeworkPath = (date) => `作業/${date.slice(0, 4)}/${date.slice(5, 7)}/${date}.md`;
-  const dateOf = (path) => path.split('/').pop().replace('.md', '');
+  const dateOf = (path) => path.split('/').pop().replace('.md', ''); // 測驗當天的第一份作業是「日期-2」
+  const isTest = (hw) => hw.meta['種類'] === '程度測驗';
   function niceDate(date) {
     const [y, m, d] = date.split('-').map(Number);
     return new Intl.DateTimeFormat('zh-TW', { month: 'long', day: 'numeric', weekday: 'long' }).format(new Date(y, m - 1, d));
@@ -133,13 +134,26 @@
     return i;
   }
 
-  async function openLesson(date) {
-    const path = homeworkPath(date);
+  async function openLesson(path) {
     const text = await files.read(path);
     if (!text) return null;
     const hw = Markdown.parseHomework(text);
     const steps = buildSteps(hw);
-    return { path, date, text, hw, steps, index: resumeIndex(hw, steps) };
+    return { path, date: dateOf(path).slice(0, 10), text, hw, steps, index: resumeIndex(hw, steps) };
+  }
+
+  // 今天最新的一份：做完測驗當天，AI 會另外放「日期-2」
+  async function newestToday() {
+    const paths = await files.list('作業');
+    const path = homeworkPath(today());
+    return [path.replace('.md', '-2.md'), path].find((p) => paths.includes(p)) || null;
+  }
+
+  // 還沒有測驗結果時，不論哪一天開始的測驗都接著做
+  async function findTest() {
+    if (await files.read('程度測驗結果.md')) return { graded: true };
+    const tests = (await files.readAll('作業')).filter((f) => isTest(Markdown.parseHomework(f.text)));
+    return { graded: false, path: tests.length ? tests[tests.length - 1].path : null };
   }
 
   // ---- 存檔：畫面立刻更新，背景寫入；沒存成功前在這台裝置留一份草稿 ----
@@ -365,7 +379,7 @@
     let title = answer ? '答錯了' : `答案是 ${model}`;
     if (result === RESULT.right) { kind = 'right'; title = '答對了'; }
     if (result === RESULT.accent) { kind = 'accent'; title = `答對了，注意重音：${model}`; }
-    if (result === RESULT.pending) { kind = 'pending'; title = '已存下，明天會有批改'; }
+    if (result === RESULT.pending) { kind = 'pending'; title = isTest(lesson.hw) ? '已存下，做完後由 AI 批改' : '已存下，明天早上會批改'; }
     if (result === RESULT.wrong && answer && Grading.onlyAccentWrong(q, answer)) title = `只差重音：${model}`;
     if (q.type === '造句' && !answer) title = '可以這樣說';
     return h('div', { class: `verdict ${kind}` },
@@ -472,28 +486,113 @@
   }
 
   function showResult() {
+    const test = isTest(lesson.hw) && !isDemo();
     show([
-      h('h1', { class: 'prompt zh' }, '今天的路鋪好了'),
+      h('h1', { class: 'prompt zh' }, test ? '測驗完成了' : '今天的路鋪好了'),
       h('p', { class: 'hint' }, scoreLine(lesson.hw)),
+      test && aiPanel('test'),
       Tiles.floor({ rows: [3, 4, 5, 4, 3], laid: 19, cls: 'paved', label: '鋪滿海星、章魚和菊石圖案的六角磚' }),
-      nextSteps(lesson.hw),
+      !test && nextSteps(),
       missedList(lesson.hw),
-    ], dock(h('button', { class: 'btn main', type: 'button', onclick: showToday }, '回到今天')));
+    ], dock(h('button', { class: test ? 'btn' : 'btn main', type: 'button', onclick: showToday }, '回到今天')));
   }
 
-  // 做完之後：誰批改、什麼時候、使用者要做什麼
-  function nextSteps(hw) {
-    const step = (when, what) => h('li', {}, h('strong', {}, when), h('span', {}, what));
+  // ---- 告訴使用者現在在哪、接下來做什麼 ----
+  const stepItem = (title, text, props) => h('li', props, h('strong', {}, title), h('span', {}, text));
+
+  // 第一次使用的三個步驟
+  function journey() {
+    const steps = [
+      ['做程度測驗', '15 題，大約 5 到 10 分鐘。不會的按「不會」，不要猜。'],
+      ['請 AI 批改', '做完馬上複製提示詞給你的 AI，大約等 1 到 2 分鐘。'],
+      ['開始第一份作業', '當天就能做。之後每天一份，大約 15 分鐘。'],
+    ];
+    return h('section', { class: 'block next' }, h('h2', {}, '第一次使用'), h('ol', { class: 'journey' },
+      steps.map(([title, text], i) => stepItem(`${i + 1}. ${title}`, text, { 'aria-current': i === 0 ? 'step' : undefined }))));
+  }
+
+  // 每日作業做完之後
+  function nextSteps() {
     if (isDemo()) {
       return h('section', { class: 'block next' }, h('h2', {}, '接下來'),
-        h('p', {}, '試用版到這裡結束，不會批改造句。改用 Dropbox 登入並設定每日出題後，AI 每天會批改並出新作業。'));
+        h('p', {}, '試用版到這裡結束，不會批改造句。改用 Dropbox 登入後，會先做程度測驗，再由 AI 依你的程度出作業。'));
     }
-    const test = hw.meta['種類'] === '程度測驗';
     return h('section', { class: 'block next' }, h('h2', {}, '接下來'), h('ol', {},
-      step('現在', '今天完成了，不用自己找 AI 批改。作答已存進 Dropbox，可以關掉網頁。'),
-      step('明天早上 6 點', test ? 'AI 會自動批改測驗、判定你的程度，再出第一份適合你的作業。'
-        : 'AI 會自動批改造句，再依今天的表現出新作業。'),
-      step('明天打開網站', `先看「今天」頁下方的批改${test ? '和程度' : ''}，再開始新作業。`)));
+      stepItem('現在', '今天完成了，不用自己找 AI 批改。作答已存進 Dropbox，可以關掉網頁。'),
+      lesson.first && h('li', {}, h('strong', {}, '還沒設定每日排程的話'),
+        h('span', {}, '設定一次，以後每天早上 6 點就會自動批改和出題。設定過就不用再做。'),
+        h('button', { class: 'text-btn', type: 'button', onclick: showSetup }, '設定每日出題')),
+      stepItem('明天早上 6 點', 'AI 會自動批改造句，再依今天的表現出新作業。'),
+      stepItem('明天打開網站', '先看今天的批改，再開始新作業。')));
+  }
+
+  // ---- 請 AI 現在批改或出題，並等作業出現 ----
+  const WAITING = 'letsespanol:waiting';
+  let runPrompt = '';
+  let panel = null; // { el, check }
+
+  function aiPanel(kind) {
+    const el = h('section', { class: 'block next' });
+    const known = lesson && lesson.path;
+    let busy = false;
+
+    async function check(manual) {
+      if (busy) return;
+      busy = true;
+      try {
+        const path = await newestToday();
+        if (!el.isConnected) return;
+        if (path && path !== known) {
+          localStorage.removeItem(WAITING);
+          await showToday();
+          toast('今天的作業好了。');
+        } else if (manual) toast('還沒收到作業。AI 回覆完成後再按一次。');
+      } catch (e) {
+        console.error(e);
+        if (manual) toast('連不上 Dropbox。請確認網路，再按一次。');
+      } finally { busy = false; }
+    }
+
+    async function copyPrompt() {
+      if (await copy(runPrompt)) {
+        localStorage.setItem(WAITING, String(Date.now()));
+        draw();
+        toast('已複製。現在貼到你的 AI。');
+      } else {
+        el.querySelector('details').open = true;
+        toast('無法自動複製。請長按下方文字手動複製。');
+      }
+    }
+
+    function draw() {
+      const waiting = Date.now() - Number(localStorage.getItem(WAITING) || 0) < 30 * 60000;
+      const button = (label, main, onclick) => h('button', { class: `btn wide${main ? ' main' : ''}`, type: 'button', onclick }, label);
+      const what = kind === 'test' ? '批改測驗，並出今天的第一份作業' : '出今天的作業';
+      el.replaceChildren(...(waiting ? [
+        h('h2', {}, '正在等 AI 的作業'),
+        h('p', { role: 'status' }, '把提示詞貼給 AI 並送出後，大約等 1 到 2 分鐘。這一頁會自動檢查，作業好了就會打開。你也可以先離開，晚點再回來。'),
+        h('div', { class: 'stack' }, button('現在檢查', true, () => check(true)), button('再複製一次提示詞', false, copyPrompt)),
+        h('p', { class: 'hint' }, '等超過 5 分鐘的話，回去看 AI 是不是在等你按「允許」，或回報了錯誤。'),
+      ] : [
+        h('h2', {}, kind === 'test' ? '接下來：馬上請 AI 批改' : '現在就請 AI 出題'),
+        h('p', {}, `你的 AI 會${what}。需要能讀寫 Dropbox 的 AI，例如已連接 Dropbox 的 Claude。`),
+        h('div', { class: 'stack' }, button('複製給 AI 的提示詞', true, copyPrompt)),
+        h('ol', {},
+          stepItem('1. 複製提示詞', '按上面的按鈕。'),
+          stepItem('2. 貼到 AI 並送出', '它詢問能不能使用 Dropbox 時，按「允許」。'),
+          stepItem('3. 回到這一頁等', '大約 1 到 2 分鐘，作業好了會自動打開。')),
+        kind === 'test' && h('p', { class: 'hint' }, '已經設定每日排程的話，也可以不做這一步，等下一個早上 6 點自動處理。'),
+      ]).filter(Boolean),
+      h('details', {}, h('summary', {}, '看提示詞內容'), h('pre', { class: 'script', tabindex: '0' }, runPrompt)));
+    }
+
+    draw();
+    panel = { el, check };
+    const timer = setInterval(() => {
+      if (!el.isConnected) clearInterval(timer);
+      else if (!document.hidden) check(false);
+    }, 15000);
+    return el;
   }
 
   function scoreLine(hw) {
@@ -539,10 +638,36 @@
     return h('div', { class: 'feedback' }, out);
   }
 
-  async function latestFeedback(date) {
-    const paths = (await files.list('批改')).filter((p) => dateOf(p) < date);
-    const path = paths.pop();
-    return path ? { date: dateOf(path), text: await files.read(path) } : null;
+  // 這份作業之前最新的一份批改
+  async function latestFeedback(before) {
+    const name = (await files.list('批改')).map(dateOf).filter((n) => n < before).sort().pop();
+    if (!name) return null;
+    const [text, source] = await Promise.all([files.read(`批改/${name}.md`), files.read(homeworkPath(name))]);
+    return { date: name, text, level: Markdown.scan(text).meta['程度'], test: !!source && isTest(Markdown.parseHomework(source)) };
+  }
+
+  // 規則由網站放進 Dropbox。只更新沒被改過的舊版本；你自己改過的不動。
+  const OLD_RULES = [
+    'eb632c1ddba9f25462446286f9bdeafbc84568b0d5633f929e8045d7810ea9b9',
+    'dc4d2bf5bb596387e1d503edd4f3c500623e1146f9be8f773954ab5e97c9e934',
+  ];
+  let rulesReady = null;
+  async function sha256(text) {
+    const hash = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text));
+    return [...new Uint8Array(hash)].map((b) => b.toString(16).padStart(2, '0')).join('');
+  }
+
+  async function prepareRules() {
+    if (rulesReady === files.id) return;
+    const [rules, settings, prompt, saved, savedSettings] = await Promise.all([
+      asset('rules.md'), asset('settings.md'), asset('run-now-prompt.txt'), files.read('出題規則.md'), files.read('設定.md')]);
+    runPrompt = prompt;
+    try {
+      const old = saved && saved.replace(/\r\n/g, '\n');
+      if (!old || (old !== rules && OLD_RULES.includes(await sha256(old)))) await files.write('出題規則.md', rules);
+      if (!savedSettings) await files.write('設定.md', settings);
+    } catch (e) { if (e.kind !== 'conflict') throw e; } // 另一台裝置剛好也在放
+    rulesReady = files.id;
   }
 
   async function showToday() {
@@ -554,22 +679,39 @@
         await flush(leaving).catch(() => {});
       }
       await recoverDrafts();
-      if (isDemo()) await seed();
+      if (isDemo()) await seed(); else await prepareRules();
       const date = today();
-      const [opened, feedback] = await Promise.all([openLesson(date), latestFeedback(date)]);
+      let path = await newestToday();
+      let test = null;
+      if (!path) {
+        test = await findTest();
+        path = test.path || null;
+      }
+      const opened = path ? await openLesson(path) : null;
+      const feedback = await latestFeedback(opened ? dateOf(path) : '9999');
+      if (opened) opened.first = !!feedback && feedback.test;
       lesson = opened;
-      return todayParts(date, feedback);
+      return todayParts(date, feedback, test && !test.graded);
     }, () => { onToday = true; todayLoadedAt = Date.now(); });
   }
 
   // 手機切回這一頁時更新，才會看到新作業和另一台裝置的進度
   let todayLoadedAt = 0;
   document.addEventListener('visibilitychange', () => {
-    if (!document.hidden && onToday && Date.now() - todayLoadedAt > 60000) showToday();
+    if (document.hidden) return;
+    if (panel && panel.el.isConnected) panel.check(false); // 從 AI 切回來時馬上檢查
+    else if (onToday && Date.now() - todayLoadedAt > 60000) showToday();
   });
 
-  function todayParts(date, feedback) {
-    const parts = [street(), h('div', { class: 'topline' }, h('span', {}, niceDate(date)), lesson && h('span', {}, `程度 ${lesson.hw.meta['程度'] || ''}`))];
+  function feedbackCard(feedback, open) {
+    const title = feedback.test ? `測驗結果：你的程度是 ${feedback.level || '（見下方）'}` : `${niceDate(feedback.date)}的批改`;
+    return h('details', { class: 'feedback-card', open }, h('summary', {}, title), renderNotes(feedback.text));
+  }
+
+  function todayParts(date, feedback, needsTest) {
+    const test = lesson && isTest(lesson.hw);
+    const parts = [street(), h('div', { class: 'topline' }, h('span', {}, niceDate(date)),
+      lesson && h('span', {}, test ? '還沒有程度' : `程度 ${lesson.hw.meta['程度'] || ''}`))];
     if (lesson) {
       const { hw, steps, index } = lesson;
       const finished = index >= steps.length;
@@ -577,23 +719,38 @@
       const intro = Markdown.scan(lesson.text);
       const lead = intro.lines.slice(intro.metaEnd + 1, intro.sections[0] ? intro.sections[0].start : undefined)
         .filter((l) => l.trim() && !l.startsWith('# ')).join(' ');
-      const label = finished ? '看今天的結果' : index > 0 ? '繼續作業' : '開始作業';
+      const label = finished ? (test ? '看測驗結果' : '看今天的結果') : `${index > 0 ? '繼續' : '開始'}${test ? '程度測驗' : '作業'}`;
+      const waitingForAi = test && finished;
+      const contents = [[review, '題複習'], [hw.words.length, '個新單字'], [hw.verbs.length, '個動詞'], [hw.questions.length - review, '題練習']]
+        .filter(([n]) => n).map(([n, unit]) => `${n} ${unit}`).join('、');
       parts.push(
         h('header', { class: 'title' }, es(hw.title, 'h1'), h('p', {}, hw.meta['主題'])),
-        h('p', { class: 'lead' }, lead),
-        Tiles.floor({ rows: Tiles.threeRows(steps.length), laid: Math.min(index, steps.length), current: !finished }),
+        h('p', { class: 'lead' }, !test ? lead : finished ? '測驗做完了，接著請 AI 批改。' : '開始之前，先用 15 題找出你的程度。'),
+        feedback && !finished && feedbackCard(feedback, index === 0),
+        test && !finished && journey(),
+        waitingForAi && aiPanel('test'),
         h('p', { class: 'hint' }, finished ? scoreLine(hw)
-          : `今天有 ${[[review, '題複習'], [hw.words.length, '個新單字'], [hw.verbs.length, '個動詞'], [hw.questions.length - review, '題練習']]
-            .filter(([n]) => n).map(([n, unit]) => `${n} ${unit}`).join('、')}${hw.speaking ? '，最後開口聊一段' : ''}。`),
-        h('div', { class: 'stack' }, h('button', { class: 'btn main wide', type: 'button', onclick: showStep }, label)),
-        finished && nextSteps(hw));
+          : index > 0 ? `做到第 ${index + 1} 步，共 ${steps.length} 步。之前的作答都存好了。`
+            : test ? '' : `今天有 ${contents}${hw.speaking ? '，最後開口聊一段' : ''}。`),
+        h('div', { class: 'stack' }, h('button', { class: `btn wide${waitingForAi ? '' : ' main'}`, type: 'button', onclick: showStep }, label)),
+        Tiles.floor({ rows: Tiles.threeRows(steps.length), laid: Math.min(index, steps.length), current: !finished }),
+        finished && !test && nextSteps());
+      if (feedback && finished) parts.push(feedbackCard(feedback, false));
+    } else if (needsTest) {
+      const begin = h('button', { class: 'btn main wide', type: 'button', onclick: () => guarded(begin, startTest) }, '開始程度測驗');
+      parts.push(h('header', { class: 'title' }, h('h1', { class: 'prompt zh' }, '先找出你的程度')),
+        h('p', { class: 'lead' }, '第一份不是一般的作業，而是程度測驗。AI 會依結果出適合你的題目。'),
+        journey(), h('div', { class: 'stack' }, begin));
     } else {
-      const add = h('button', { class: 'btn', type: 'button', onclick: () => guarded(add, addSample) }, '放一份範例作業進去');
-      parts.push(h('div', { class: 'empty' }, h('h1', { class: 'prompt zh' }, '今天的作業還沒產生'),
-        h('p', { class: 'hint' }, '設定每日出題後，AI 會在每天早上 6 點放一份新作業。也可以先放一份範例，試試存檔和同步。'),
-        h('div', { class: 'stack' }, h('button', { class: 'btn main', type: 'button', onclick: showSetup }, '設定每日出題'), add)));
+      const early = new Date().getHours() < 6;
+      parts.push(h('div', { class: 'empty' }, h('h1', { class: 'prompt zh' }, '今天的作業還沒出現'),
+        h('p', { class: 'hint' }, early ? '設定過每日排程的話，早上 6 點會自動出現，等到那時候再來就好。'
+          : '設定過每日排程的話，應該早上 6 點就會出現。沒有的話，可能是排程沒有執行。')),
+      aiPanel('daily'),
+      h('p', { class: 'hint' }, '還沒設定每日排程？設定一次，以後就不用每天自己找 AI。'),
+      h('button', { class: 'text-btn', type: 'button', onclick: showSetup }, '設定每日出題'));
+      if (feedback) parts.push(feedbackCard(feedback, false));
     }
-    if (feedback) parts.push(h('section', { class: 'block' }, h('h2', {}, `${niceDate(feedback.date)}的批改`), renderNotes(feedback.text)));
     parts.push(isDemo()
       ? h('div', { class: 'footer' }, h('p', {}, '試用版：內容是範例，作答只存在這台裝置的瀏覽器。'),
         h('button', { class: 'text-btn', type: 'button', onclick: resetDemo }, '清除試用紀錄，重新開始'),
@@ -605,12 +762,13 @@
     return parts;
   }
 
-  // 只寫入範例的今日作業，不放昨天的紀錄和舊卡片
-  async function addSample() {
+  // 放一份測驗到今天，直接開始第一題
+  async function startTest() {
     const path = homeworkPath(today());
-    const [, text] = SampleData.build(today(), Review.addDays).find(([p]) => p === path);
+    const text = (await asset('placement-test.md')).replace('{{今天}}', today());
     try { await files.write(path, text); } catch (e) { if (e.kind !== 'conflict') throw e; }
-    await showToday();
+    lesson = await openLesson(path);
+    showStep();
   }
 
   // ---- 設定每日出題 ----
@@ -655,9 +813,9 @@
           h('p', {}, '複製提示詞，貼到已經連接 Dropbox 的 Claude。'),
           h('div', { class: 'stack' }, copyPrompt),
           h('pre', { class: 'script', tabindex: '0', 'aria-label': '排程提示詞' }, prompt)),
-        h('section', { class: 'block' }, h('h2', {}, '3. 先手動跑一次'),
-          h('p', {}, '請 Claude 立刻執行一次排程，再回到「今天」。第一份作業是 15 題的程度測驗，隔天開始依照你的程度出題。'),
-          h('p', { class: 'hint' }, '今天如果已經有作業（包括範例），AI 不會重出，要等到隔天。')),
+        h('section', { class: 'block' }, h('h2', {}, '3. 確認有作用'),
+          h('p', {}, '排程會在下一個早上 6 點第一次執行。之後打開網站，看到新作業就代表成功。'),
+          h('p', { class: 'hint' }, '不想等的話，「今天」頁沒有作業時，可以複製提示詞請 AI 馬上出題。')),
       ];
     });
   }
@@ -677,6 +835,10 @@
       h('header', { class: 'title' }, es('LetsEspanol', 'h1'), h('p', {}, '每天 15 分鐘，跟西班牙人聊起來')),
       message && h('p', { class: 'verdict accent', role: 'alert' }, message),
       h('p', { class: 'lead' }, '作業和學習紀錄都存在你的 Dropbox。這個網站只能讀寫自己的專用資料夾，看不到你的其他檔案。'),
+      h('section', { class: 'block next' }, h('h2', {}, '第一次使用'), h('ol', {},
+        stepItem('1. 用 Dropbox 登入', '選一個資料夾放作業。'),
+        stepItem('2. 做程度測驗', '第一份是 15 題的測驗，不是一般作業。'),
+        stepItem('3. 請 AI 批改', '它會依你的程度，當天就出第一份作業。'))),
       h('div', { class: 'stack' }, login,
         h('button', { class: 'btn wide', type: 'button', onclick: startDemo }, '先用範例試用')),
       !canLogin && h('p', { class: 'hint' }, '直接打開檔案時不能登入。請執行專案裡的 start.cmd，再從 http://localhost:8765/ 登入。'),
@@ -789,7 +951,8 @@
 
   function showHistory() {
     return load(tabs('紀錄'), async () => {
-      const items = (await files.readAll('作業')).reverse().map(({ path, text }) => ({ date: dateOf(path), hw: Markdown.parseHomework(text) }));
+      const items = (await files.readAll('作業')).map(({ path, text }) => ({ date: dateOf(path), hw: Markdown.parseHomework(text) }))
+        .sort((a, b) => (a.date < b.date ? 1 : -1));
       return [h('h1', { class: 'prompt zh' }, '做過的作業'),
         items.length ? h('ul', { class: 'rows block' }, items.map(({ date, hw }) => h('li', {},
           h('button', { class: 'row', type: 'button', onclick: () => showRecord(date) },

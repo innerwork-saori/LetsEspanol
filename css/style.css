@@ -54,6 +54,13 @@ h1:focus, h2:focus { outline: none; box-shadow: none; }
 .next li { padding: .75rem 0; }
 .next li + li { border-top: 1px solid #dbe2dc; }
 .next strong { display: block; color: var(--sea); }
+.next .text-btn { display: inline-block; margin-top: .25rem; }
+.journey [aria-current] { border-left: 4px solid var(--sun); margin-left: -1rem; padding-left: calc(1rem - 4px); }
+details { margin-top: 1rem; }
+summary { cursor: pointer; padding: .5rem 0; }
+.feedback-card { background: var(--glaze); border-radius: 6px; padding: .5rem 1rem; }
+.feedback-card .feedback { padding: 0 0 .5rem; }
+.feedback-card > summary { font-weight: 700; color: var(--sea); }
 .floor.paved { max-width: 23rem; margin: 1.5rem auto; }
 .paved .laid { animation: lay .4s ease-out backwards; }
 .strip { flex: 1; min-width: 0; max-height: 1.75rem; }

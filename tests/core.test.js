@@ -105,7 +105,7 @@ test('出題規則裡的範例、程度測驗和試用作業都符合格式', ()
   const fs = require('node:fs');
   const check = require('../tools/check-homework.js');
   assert.deepEqual(check(raw), []);
-  assert.deepEqual(check(fs.readFileSync(`${__dirname}/fixtures/程度測驗.md`, 'utf8')), []);
+  assert.deepEqual(check(fs.readFileSync(`${__dirname}/../ai/placement-test.md`, 'utf8')), []);
   const rules = fs.readFileSync(`${__dirname}/../ai/rules.md`, 'utf8').replace(/\r\n/g, '\n');
   const example = rules.match(/## 作業檔的格式\n\n```markdown\n([\s\S]*?)\n```/)[1];
   assert.deepEqual(check(example), ['沒有口說提示詞'].filter(() => !M.parseHomework(example).speaking));
