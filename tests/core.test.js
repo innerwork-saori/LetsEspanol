@@ -1,0 +1,113 @@
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const M = require('../js/markdown.js');
+const G = require('../js/grading.js');
+const R = require('../js/review.js');
+const Sample = require('../js/sample-data.js');
+
+const TODAY = '2026-12-31';
+const files = new Map(Sample.build(TODAY, R.addDays));
+const raw = files.get('作業/2026/12/2026-12-31.md');
+
+test('範例作業解析完整', () => {
+  const hw = M.parseHomework(raw);
+  assert.equal(hw.words.length, 5);
+  assert.equal(hw.verbs[0].tenses[0].forms.length, 6);
+  assert.equal(hw.questions.length, 12);
+  assert.match(hw.speaking, /^請跟我用西班牙文/);
+  assert.ok(!hw.speaking.includes('```'));
+  assert.ok(![...files.keys(), ...files.values()].some((t) => t.includes('{{')));
+});
+
+test('範例的每一題，標準答案都會被判對；選擇題答案在選項裡', () => {
+  for (const q of M.parseHomework(raw).questions) {
+    if (q.type === '造句') continue;
+    assert.equal(G.grade(q, q.answers[0]), G.RESULT.right, q.id);
+    if (q.type === '選擇') assert.ok(q.options.includes(q.answers[0]), q.id);
+  }
+});
+
+test('重音規則', () => {
+  const fill = { type: '填空', answers: ['ración'] };
+  const verb = { type: '動詞變化', answers: ['hablé'] };
+  assert.equal(G.grade(fill, ' Racion. '), G.RESULT.accent);
+  assert.equal(G.grade(verb, 'hable'), G.RESULT.wrong);
+  assert.ok(G.onlyAccentWrong(verb, 'hable'));
+  assert.ok(!G.onlyAccentWrong(verb, 'hablo'));
+  assert.equal(G.grade(verb, 'hable\u0301'), G.RESULT.right);
+  assert.equal(G.grade({ type: '填空', answers: ['año'] }, 'ano'), G.RESULT.wrong);
+  assert.equal(G.grade(fill, ''), G.RESULT.wrong);
+});
+
+test('寫入答案只改那一題，其他行不變', () => {
+  let t = M.setField(raw, '題目', '3', '我的答案', 'hablé\n## 壞標題');
+  t = M.setField(t, '題目', '3', '結果', '對');
+  t = M.setField(t, '題目', '3', '結果', '錯');
+  const added = t.split('\n').filter((l) => !raw.split('\n').includes(l));
+  assert.deepEqual(added, ['- 我的答案: hablé ## 壞標題', '- 結果: 錯']);
+  assert.equal(M.parseHomework(t).questions.length, 12);
+});
+
+test('貼回的內容有標題或程式碼框也不會破壞結構', () => {
+  const note = '## 題目\n### 1\n```\nHola';
+  let t = M.setQuotedSection(raw, '口說錯誤整理', note);
+  t = M.setQuotedSection(t, '口說錯誤整理', note);
+  const hw = M.parseHomework(t);
+  assert.equal(hw.speakingNotes, note);
+  assert.equal(hw.questions.length, 12);
+});
+
+test('特殊字元的屬性值可以存回再讀出', () => {
+  for (const v of ['¿Hay sitio: aquí?', '- a', '"x"', '一般文字', '# 井號']) {
+    assert.equal(M.scan(M.setMeta('# 沒有屬性', '例句', v)).meta['例句'], v);
+  }
+  assert.equal(M.scan('---\r\n主題: 酒吧\r\n---\r\n').meta['主題'], '酒吧');
+});
+
+test('間隔複習', () => {
+  assert.equal(R.nextInterval(0, 'right'), 1);
+  assert.equal(R.nextInterval(3, 'right'), 7);
+  assert.equal(R.nextInterval(60, 'right'), 60);
+  assert.equal(R.nextInterval(14, 'wrong'), 1);
+  assert.equal(R.nextInterval(7, 'accent'), 7);
+  assert.equal(R.addDays('2026-12-31', 1), '2027-01-01');
+  assert.ok(R.isDue({}, TODAY));
+});
+
+test('作業結果更新卡片：取最差結果、重複套用不重複計算、保留自己的筆記', () => {
+  let t = raw;
+  const answer = (id, r) => { t = M.setField(t, '題目', id, '結果', r); };
+  answer('9', G.RESULT.right); answer('10', G.RESULT.wrong); answer('6', G.RESULT.right);
+  const cards = R.summarize(M.parseHomework(t));
+  const pedir = cards.find((c) => c.name === 'pedir');
+  assert.equal(pedir.outcome, 'wrong');
+  assert.equal(pedir.path, '動詞/pedir.md');
+  const once = R.updateCard(null, pedir, TODAY);
+  assert.equal(R.updateCard(once, pedir, TODAY), once);
+  assert.equal(M.scan(once).meta['現在式_答錯'], '1');
+  const ir = cards.find((c) => c.name === 'ir');
+  const updated = R.updateCard(files.get('動詞/ir.md') + '\n我的筆記', ir, TODAY);
+  assert.equal(M.scan(updated).meta['下次複習'], '2027-01-14');
+  assert.ok(updated.endsWith('我的筆記'));
+  assert.ok(cards.some((c) => c.name === 'la caña' && c.outcome === 'new'));
+});
+
+test('複習清單：更新同一張卡、保留其他卡、依到期日排序', () => {
+  const card = (due) => `---\n意思: a|b\n下次複習: ${due}\n間隔天數: 3\n---\n`;
+  const first = R.updateIndex(null, [R.indexRow('單字/el móvil.md', card('2027-01-05')), R.indexRow('動詞/ir.md', card('2027-01-02'))]);
+  const second = R.updateIndex(first, [R.indexRow('單字/el móvil.md', card('2027-01-01'))]);
+  const rows = second.split('\n').filter((l) => /^\| (單字|動詞)/.test(l));
+  assert.equal(rows.length, 2);
+  assert.match(rows[0], /el móvil \| a／b \| 2027-01-01/);
+});
+
+test('出題規則裡的範例、程度測驗和試用作業都符合格式', () => {
+  const fs = require('node:fs');
+  const check = require('../tools/check-homework.js');
+  assert.deepEqual(check(raw), []);
+  assert.deepEqual(check(fs.readFileSync(`${__dirname}/fixtures/程度測驗.md`, 'utf8')), []);
+  const rules = fs.readFileSync(`${__dirname}/../ai/rules.md`, 'utf8').replace(/\r\n/g, '\n');
+  const example = rules.match(/## 作業檔的格式\n\n```markdown\n([\s\S]*?)\n```/)[1];
+  assert.deepEqual(check(example), ['沒有口說提示詞'].filter(() => !M.parseHomework(example).speaking));
+  assert.ok(check(raw.replace('答案: Vale', '答案: Hola')).length);
+});
