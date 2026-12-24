@@ -476,8 +476,24 @@
       h('h1', { class: 'prompt zh' }, '今天的路鋪好了'),
       h('p', { class: 'hint' }, scoreLine(lesson.hw)),
       Tiles.floor({ rows: [3, 4, 5, 4, 3], laid: 19, cls: 'paved', label: '鋪滿海星、章魚和菊石圖案的六角磚' }),
+      nextSteps(lesson.hw),
       missedList(lesson.hw),
     ], dock(h('button', { class: 'btn main', type: 'button', onclick: showToday }, '回到今天')));
+  }
+
+  // 做完之後：誰批改、什麼時候、使用者要做什麼
+  function nextSteps(hw) {
+    const step = (when, what) => h('li', {}, h('strong', {}, when), h('span', {}, what));
+    if (isDemo()) {
+      return h('section', { class: 'block next' }, h('h2', {}, '接下來'),
+        h('p', {}, '試用版到這裡結束，不會批改造句。改用 Dropbox 登入並設定每日出題後，AI 每天會批改並出新作業。'));
+    }
+    const test = hw.meta['種類'] === '程度測驗';
+    return h('section', { class: 'block next' }, h('h2', {}, '接下來'), h('ol', {},
+      step('現在', '今天完成了，不用自己找 AI 批改。作答已存進 Dropbox，可以關掉網頁。'),
+      step('明天早上 6 點', test ? 'AI 會自動批改測驗、判定你的程度，再出第一份適合你的作業。'
+        : 'AI 會自動批改造句，再依今天的表現出新作業。'),
+      step('明天打開網站', `先看「今天」頁下方的批改${test ? '和程度' : ''}，再開始新作業。`)));
   }
 
   function scoreLine(hw) {
@@ -569,7 +585,8 @@
         h('p', { class: 'hint' }, finished ? scoreLine(hw)
           : `今天有 ${[[review, '題複習'], [hw.words.length, '個新單字'], [hw.verbs.length, '個動詞'], [hw.questions.length - review, '題練習']]
             .filter(([n]) => n).map(([n, unit]) => `${n} ${unit}`).join('、')}${hw.speaking ? '，最後開口聊一段' : ''}。`),
-        h('div', { class: 'stack' }, h('button', { class: 'btn main wide', type: 'button', onclick: showStep }, label)));
+        h('div', { class: 'stack' }, h('button', { class: 'btn main wide', type: 'button', onclick: showStep }, label)),
+        finished && nextSteps(hw));
     } else {
       const add = h('button', { class: 'btn', type: 'button', onclick: () => guarded(add, addSample) }, '放一份範例作業進去');
       parts.push(h('div', { class: 'empty' }, h('h1', { class: 'prompt zh' }, '今天的作業還沒產生'),

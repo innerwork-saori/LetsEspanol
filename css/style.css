@@ -50,6 +50,10 @@ h1:focus, h2:focus { outline: none; box-shadow: none; }
 .floor { display: block; width: 100%; margin-top: 1.25rem; overflow: visible; }
 .floor .bare path, .strip .bare { fill: #d0d7d1; stroke: var(--line); stroke-width: .8; }
 .floor .now path, .strip .now { fill: var(--glaze); stroke: var(--sea); stroke-width: 1.6; }
+.next ol { list-style: none; background: var(--glaze); border-radius: 6px; padding: .25rem 1rem; }
+.next li { padding: .75rem 0; }
+.next li + li { border-top: 1px solid #dbe2dc; }
+.next strong { display: block; color: var(--sea); }
 .floor.paved { max-width: 23rem; margin: 1.5rem auto; }
 .paved .laid { animation: lay .4s ease-out backwards; }
 .strip { flex: 1; min-width: 0; max-height: 1.75rem; }
