@@ -64,16 +64,29 @@
   }
 
   // 對錯圖示：頁首的四瓣花。答對盛開，漏重音頭上多一撇，答錯掉了一片花瓣
-  function resultFlower(result) {
+  function flowerIcon(result) {
     const wrong = result === RESULT.wrong;
     const petal = (x, y) => `<circle class="petal" cx="${x}" cy="${y}" r="7.5"/>`;
     const petals = petal(15, 17) + petal(15, 31) + petal(29, 17) + (wrong ? '' : petal(29, 31));
     const face = `<circle class="heart" cx="22" cy="24" r="9"/><circle class="eye" cx="18.8" cy="22.8" r="1.4"/><circle class="eye" cx="25.2" cy="22.8" r="1.4"/><path class="line" d="${wrong ? 'M19 28.6q3-3 6 0' : 'M18.6 26q3.4 4 6.8 0'}"/>`;
     const extra = wrong ? '<ellipse class="petal" cx="36.5" cy="38.5" rx="5.5" ry="3.4" transform="rotate(-14 36.5 38.5)"/>'
       : result === RESULT.accent ? '<path class="accent" d="M20.5 8.5 25 2.5"/>' : '';
-    const icon = svg('0 0 44 44', `<g${wrong ? ' transform="rotate(-10 22 24)"' : ''}>${petals}${face}</g>${extra}`);
-    return h('span', { class: `flower ${wrong ? 'wrong' : 'right'}`, role: 'img', 'aria-label': result, title: result }, icon, result === RESULT.accent && h('small', {}, '注意重音'));
+    return h('span', { class: `flower ${wrong ? 'wrong' : 'right'}` },
+      svg('0 0 44 44', `<g${wrong ? ' transform="rotate(-10 22 24)"' : ''}>${petals}${face}</g>${extra}`));
   }
+
+  // 單獨出現的小花，要自己說出結果
+  function resultFlower(result) {
+    const flower = flowerIcon(result);
+    flower.setAttribute('role', 'img');
+    flower.setAttribute('aria-label', result);
+    flower.title = result;
+    if (result === RESULT.accent) flower.append(h('small', {}, '注意重音'));
+    return flower;
+  }
+
+  // 結果框的標題：小花加文字
+  const verdictTitle = (result, title) => h('div', { class: 'verdict-title' }, result !== RESULT.pending && flowerIcon(result), h('h2', {}, title));
 
   let viewId = 0;
   let onToday = false;
@@ -410,7 +423,9 @@
     }
 
     show([lessonTop(), h('p', { class: 'task' }, reading ? '根據短文，選出正確的答案' : TASKS[q.type] || '作答'),
-      reading && h('details', { class: 'reread' }, h('summary', {}, '回去看短文'), passage(reading)), prompt,
+      reading && h('details', { class: 'reread' }, h('summary', {}, '回去看短文'), passage(reading)),
+      q.block === '閱讀' && !reading && h('p', { class: 'verdict accent' }, '這題要看短文作答，但這份作業裡讀不到短文。請先離開並重新整理網頁；還是沒有的話，按「不會」跳過。'),
+      prompt,
       q.hint && h('p', { class: 'hint' }, `提示：${q.hint}`), control, verdict], dock(skip, check));
     focusTarget.focus({ preventScroll: true });
   }
@@ -426,7 +441,7 @@
     if (result === RESULT.wrong && answer && Grading.onlyAccentWrong(q, answer)) title = `只差重音：${model}`;
     if (q.type === '造句' && !answer) title = '可以這樣說';
     return h('div', { class: `verdict ${kind}` },
-      h('h2', {}, title),
+      verdictTitle(result, title),
       kind === 'pending' && model && h('p', { class: 'note' }, '參考說法'),
       full && h('p', { class: 'full' }, es(full), playButton(full)),
       q.note && h('p', { class: 'note' }, q.note));
@@ -838,7 +853,28 @@
       const feedback = await latestFeedback(opened ? dateOf(path) : '9999');
       lesson = opened;
       return todayParts(date, feedback, test && !test.graded);
-    }, () => { onToday = true; todayLoadedAt = Date.now(); });
+    }, () => { onToday = true; todayLoadedAt = Date.now(); updateSite().catch((e) => console.warn(e)); });
+  }
+
+  // 瀏覽器會快取舊程式，但出題規則總是最新的，兩邊不同步時舊程式會看不懂新作業。
+  // 有新版就更新快取並重新載入。只在「今天」頁做，不打斷作答。
+  const siteFiles = [location.pathname, ...[...document.querySelectorAll('script[src], link[rel="stylesheet"]')]
+    .map((el) => el.getAttribute('src') || el.getAttribute('href')).filter((url) => !/^https?:/.test(url))];
+  const readSite = (cache) => Promise.all(siteFiles.map(async (url) => {
+    const res = await fetch(url, { cache });
+    if (!res.ok) throw new Error(`讀不到 ${url}`);
+    return res.text();
+  }));
+  const online = location.protocol.startsWith('http');
+  const loadedSite = online ? readSite('force-cache').catch(() => null) : null; // 現在執行的版本
+  const RELOADED = 'letsespanol:reloaded';
+  async function updateSite() {
+    const before = await loadedSite;
+    if (!before || Date.now() - Number(sessionStorage.getItem(RELOADED)) < 60000) return; // 避免一直重新載入
+    const latest = await readSite('no-cache');
+    if (!onToday || latest.every((text, i) => text === before[i])) return;
+    sessionStorage.setItem(RELOADED, Date.now());
+    location.reload();
   }
 
   // 手機切回這一頁時更新，才會看到新作業和另一台裝置的進度
@@ -1211,7 +1247,7 @@
       });
       accents.remove();
       verdict.replaceChildren(h('div', { class: `verdict ${missed.length ? 'wrong' : 'right'}` },
-        h('h2', {}, missed.length ? `${people.length} 個答對 ${people.length - missed.length} 個` : '全部答對了')));
+        verdictTitle(missed.length ? RESULT.wrong : RESULT.right, missed.length ? `${people.length} 個答對 ${people.length - missed.length} 個` : '全部答對了')));
       const again = h('button', { class: 'btn main', type: 'button', onclick: () => practiceForms(name, tense, back, missed.length ? missed : undefined) },
         missed.length ? `再練錯的 ${missed.length} 個` : '全部再練一次');
       document.querySelector('.dock > div').replaceChildren(h('button', { class: 'btn', type: 'button', onclick: back }, '結束練習'), again);

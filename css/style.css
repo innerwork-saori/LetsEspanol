@@ -165,6 +165,9 @@ textarea.answer { line-height: 1.45; resize: vertical; }
 .verdict.right { background: var(--good-bg); }
 .verdict.wrong { background: var(--bad-bg); }
 .verdict.accent { background: var(--warn-bg); }
+.verdict-title { display: flex; align-items: center; gap: .75rem; }
+.verdict-title .flower { min-width: 0; }
+.verdict-title .flower svg { width: 3.5rem; height: 3.5rem; }
 .verdict h2 { font-size: 1.125rem; line-height: 1.4; }
 .verdict.right h2 { color: var(--good); }
 .verdict.wrong h2 { color: var(--bad); }
