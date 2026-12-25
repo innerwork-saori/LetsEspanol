@@ -54,10 +54,12 @@
     toastTimer = setTimeout(() => t.remove(), 3500);
   }
 
+  const say = (text) => speak(text, () => toast('無法播放。請確認這台裝置有西班牙語音。'));
+
   function playButton(text) {
     return h('button', {
       class: 'play', type: 'button', 'aria-label': `播放：${text}`,
-      onclick: () => speak(text, () => toast('無法播放。請確認這台裝置有西班牙語音。')),
+      onclick: () => say(text),
     }, svg('0 0 24 24', '<path d="M4 9v6h4l5 4V5L8 9z" fill="currentColor"/><path d="M16 8.5a5 5 0 0 1 0 7M18.5 6a8.5 8.5 0 0 1 0 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>'));
   }
 
@@ -783,10 +785,12 @@
     }
     parts.push(isDemo()
       ? h('div', { class: 'footer' }, h('p', {}, '試用版：內容是範例，作答只存在這台裝置的瀏覽器。'),
+        h('button', { class: 'text-btn', type: 'button', onclick: showVoices }, '朗讀聲音'),
         h('button', { class: 'text-btn', type: 'button', onclick: resetDemo }, '清除試用紀錄，重新開始'),
         h('button', { class: 'text-btn', type: 'button', onclick: leaveDemo }, '改用 Dropbox'))
       : h('div', { class: 'footer' }, h('p', {}, `作業存在 Dropbox 的 ${folderName(box.folder)}`),
         h('button', { class: 'text-btn', type: 'button', onclick: showSetup }, '設定每日出題'),
+        h('button', { class: 'text-btn', type: 'button', onclick: showVoices }, '朗讀聲音'),
         h('button', { class: 'text-btn', type: 'button', onclick: showFolders }, '更換資料夾'),
         h('button', { class: 'text-btn', type: 'button', onclick: logout }, '登出')));
     return parts;
@@ -799,6 +803,37 @@
     try { await files.write(path, text); } catch (e) { if (e.kind !== 'conflict') throw e; }
     lesson = await openLesson(path);
     showStep();
+  }
+
+  // ---- 朗讀聲音：點一個就試聽並改用它 ----
+  const SAMPLE = 'Hola, ¿qué tal? ¿Nos tomamos algo en la terraza?';
+  function showVoices() {
+    const list = h('div');
+    const region = (lang) => {
+      const code = lang.replace('_', '-').split('-')[1];
+      try { return new Intl.DisplayNames('zh-TW', { type: 'region' }).of(code) || lang; } catch (e) { return lang; }
+    };
+    function draw() {
+      const voices = Voices.list();
+      const chosen = voices.some((v) => Voices.idOf(v) === Voices.choice());
+      const row = (title, note, active, id) => h('li', {}, h('button', {
+        class: 'row', type: 'button', 'aria-pressed': String(active),
+        onclick: () => { Voices.choose(id); draw(); say(SAMPLE); },
+      }, h('span', { class: 'grow' }, h('strong', {}, title), h('br'), h('small', {}, note)),
+      h('small', { class: `side${active ? ' right-text' : ''}` }, active ? '使用中' : '試聽並使用')));
+      list.replaceChildren(voices.length ? h('ul', { class: 'rows block' },
+        row('自動挑選', `目前是 ${Voices.current(true).name}`, !chosen, null),
+        voices.map((v) => row(v.name, `${region(v.lang)}${Voices.isRobotic(v) ? '，機械聲' : ''}`, Voices.idOf(v) === Voices.choice(), Voices.idOf(v))))
+        : h('p', { class: 'empty block' }, '這台裝置沒有西班牙語音，或還在載入。到系統的語音設定下載「西班牙文（西班牙）」後，再打開這一頁。'));
+    }
+    show([h('button', { class: 'text-btn', type: 'button', onclick: showToday }, '回到今天'),
+      h('h1', { class: 'prompt zh' }, '朗讀聲音'),
+      h('p', { class: 'hint' }, '點一個聲音就會試聽並改用它，只影響這台裝置。這裡和手機系統設定的聲音是分開的。'),
+      list,
+      h('p', { class: 'hint' }, '都不滿意的話，可以到系統的語音設定下載音質較好的西班牙語音。下載後重新打開網站，有出現在清單裡才能使用；有些手機不會把下載的聲音開放給網站。'),
+    ], tabs(''));
+    draw();
+    Voices.onChange(() => { if (list.isConnected) draw(); });
   }
 
   // ---- 設定每日出題 ----

@@ -88,6 +88,22 @@ test('動詞的變化表：合併各時態，同一時態用最新的', () => {
   assert.deepEqual([extra.verbs, R.summarize(extra)], [[], []]);
 });
 
+test('朗讀聲音：先選西班牙本土，避開機械聲，尊重使用者的選擇', () => {
+  const S = require('../js/speech.js');
+  const v = (name, lang, voiceURI = name) => ({ name, lang, voiceURI });
+  const eddy = v('Eddy（西班牙文（西班牙））', 'es-ES', 'com.apple.eloquence.es-ES.Eddy');
+  const monica = v('Mónica', 'es-ES', 'com.apple.voice.compact.es-ES.Monica');
+  const paulina = v('Paulina', 'es-MX', 'com.apple.voice.premium.es-MX.Paulina');
+  const better = v('Mónica', 'es_ES', 'com.apple.voice.enhanced.es-ES.Monica');
+  const all = [eddy, v('Samantha', 'en-US'), paulina, monica];
+  assert.equal(S.pickVoice(all), monica);
+  assert.equal(S.pickVoice([...all, better]), better);
+  assert.equal(S.pickVoice(all, S.idOf(paulina)), paulina);
+  assert.equal(S.pickVoice(all, '已經移除的聲音'), monica);
+  assert.equal(S.pickVoice([v('Samantha', 'en-US')]), undefined);
+  assert.deepEqual(S.rankVoices(all), [monica, eddy, paulina]);
+});
+
 test('同一天多份作業：取最新的一份，不受其他日期影響', () => {
   const paths = ['2026-12-30-3', '2026-12-31', '2026-12-31-2'].map(R.homeworkPath);
   assert.equal(R.newestHomework(paths, TODAY), '作業/2026/12/2026-12-31-2.md');
