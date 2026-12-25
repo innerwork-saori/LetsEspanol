@@ -1047,7 +1047,9 @@
           h('div', { class: 'stack' }, report)),
         h('section', { class: 'block' }, h('h2', {}, '4. 確認有作用'),
           h('p', {}, '排程會在下一個早上 6 點第一次執行。之後打開網站，看到新作業就代表成功。'),
-          h('p', { class: 'hint' }, '不想等的話，「今天」頁沒有作業時，可以複製提示詞請 AI 馬上出題。')),
+          h('p', { class: 'hint' }, '不想等的話，',
+            h('button', { class: 'text-btn', type: 'button', onclick: showToday }, '回到「今天」頁'),
+            '。還沒有作業時，按「複製給 AI 的提示詞」，貼給 AI 就會馬上出題。')),
       ];
     });
   }
