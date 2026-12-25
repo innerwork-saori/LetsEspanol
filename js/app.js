@@ -32,6 +32,9 @@
     holder.innerHTML = `<svg viewBox="${viewBox}" aria-hidden="true">${inner}</svg>`;
     return holder.content.firstChild;
   }
+  // 清單裡點了會到下一頁的列，右邊放這個箭頭
+  const nextArrow = () => h('span', { class: 'next-arrow' },
+    svg('0 0 24 24', '<path d="M9 5l7 7-7 7" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>'));
 
   function shuffle(list) {
     const out = [...list];
@@ -1187,7 +1190,7 @@
             const row = [h('div', { class: 'grow' }, es(c.name, 'div'), h('small', {}, c.meta['意思'] || '')),
               h('small', { class: 'side' }, Review.isDue(c.meta, date) ? '該複習了' : `${c.meta['下次複習'].slice(5).replace('-', '/')} 複習`)];
             return h('li', {}, name === '動詞'
-              ? h('button', { class: 'row', type: 'button', onclick: () => showVerb(c.name, c.meta['意思']) }, row) : row,
+              ? h('button', { class: 'row', type: 'button', onclick: () => showVerb(c.name, c.meta['意思']) }, row, nextArrow()) : row,
             playButton(c.name));
           })) : h('p', { class: 'empty' }, '做完第一份作業後，這裡會出現學過的字。')))];
     });
@@ -1271,10 +1274,11 @@
       const items = (await files.readAll('作業')).map(({ path, text }) => ({ date: dateOf(path), hw: Markdown.parseHomework(text) }))
         .sort((a, b) => (a.date < b.date ? 1 : -1));
       return [h('h1', { class: 'prompt zh' }, '做過的作業'),
+        items.length > 0 && h('p', { class: 'hint' }, '點一份作業，看作答和批改。'),
         items.length ? h('ul', { class: 'rows block' }, items.map(({ date, hw }) => h('li', {},
           h('button', { class: 'row', type: 'button', onclick: () => showRecord(date) },
             h('span', { class: 'grow' }, es(hw.title, 'div'), h('small', {}, niceName(date))),
-            h('small', { class: 'side' }, hw.meta['狀態'] || '未開始')))))
+            h('small', { class: 'side' }, hw.meta['狀態'] || '未開始'), nextArrow()))))
           : h('p', { class: 'empty block' }, '還沒有作業。')];
     });
   }
