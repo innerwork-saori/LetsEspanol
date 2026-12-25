@@ -97,10 +97,18 @@
   const splitList = (v) => (v || '').split(/\s+\/\s+/).map((x) => x.trim()).filter(Boolean);
   const splitAnswers = (v) => (v || '').split('|').map((x) => x.trim()).filter(Boolean);
 
-  // 閱讀短文：段落用 | 隔開，沒有內文就是 null
-  function parseReading(item) {
-    const paragraphs = item ? splitAnswers(item.fields['內文']) : [];
-    return paragraphs.length ? { title: item.name, paragraphs, translation: splitAnswers(item.fields['翻譯']) } : null;
+  // 閱讀短文：段落用 | 隔開，沒有內文就是 null。AI 有時會把段落分行寫，也一起讀進來
+  function parseReading(doc, item) {
+    if (!item) return null;
+    const read = (key) => {
+      if (!(key in item.fieldLines)) return [];
+      const rest = doc.lines.slice(item.fieldLines[key] + 1, item.end);
+      const stop = rest.findIndex((l) => FIELD.test(l));
+      const more = (stop < 0 ? rest : rest.slice(0, stop)).map((l) => l.replace(/^\s*>?\s*/, ''));
+      return [item.fields[key], ...more].flatMap(splitAnswers);
+    };
+    const paragraphs = read('內文');
+    return paragraphs.length ? { title: item.name, paragraphs, translation: read('翻譯') } : null;
   }
 
   function parseHomework(text) {
@@ -132,7 +140,7 @@
         note: q.fields['解說'] || '',
         mine: q.fields['我的答案'] || '', result: q.fields['結果'] || '',
       })),
-      reading: parseReading(items('閱讀')[0]),
+      reading: parseReading(doc, items('閱讀')[0]),
       speaking: stripFence(sectionBody(doc, '口說提示詞')),
       speakingNotes: stripQuote(sectionBody(doc, '口說錯誤整理')),
     };

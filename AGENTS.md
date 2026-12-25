@@ -17,7 +17,7 @@ python -m http.server 8765 --bind 127.0.0.1                        # 本機網�
 
 Dropbox 登入只接受登記過的網址，本機必須是 `http://localhost:8765/`。
 
-推送到 `main` 就會由 GitHub Pages 直接上線。`CNAME` 是自訂網域，不要刪。瀏覽器快取約 10 分鐘。
+推送到 `main` 就會由 GitHub Pages 直接上線。`CNAME` 是自訂網域，不要刪。瀏覽器快取約 10 分鐘，網站會在「今天」頁檢查新版並自動重新載入（`updateSite()`）。
 
 ## 架構
 

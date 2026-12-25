@@ -47,6 +47,15 @@ test('閱讀：段落和翻譯分段，舊作業沒有短文，答題不影響�
   assert.deepEqual(names(M.setField(raw, '題目', '13', '結果', G.RESULT.wrong)), names(raw));
 });
 
+test('閱讀：AI 把段落分行寫也讀得到', () => {
+  const read = (body) => M.parseHomework(`## 閱讀\n\n### Hola\n${body}\n\n## 題目\n\n### 1\n- 題目: a\n`).reading;
+  const expected = { title: 'Hola', paragraphs: ['Uno.', 'Dos: tres.'], translation: ['一', '二'] };
+  assert.deepEqual(read('- 內文: Uno. | Dos: tres.\n- 翻譯: 一 | 二'), expected);
+  assert.deepEqual(read('- 內文: Uno.\n\n  Dos: tres.\n- 翻譯:\n  一\n  二'), expected);
+  assert.deepEqual(read('- 內文:\n> Uno.\n>\n> Dos: tres.\n- 翻譯: 一 | 二'), expected);
+  assert.equal(read('- 翻譯: 一'), null);
+});
+
 test('重音規則', () => {
   const fill = { type: '填空', answers: ['ración'] };
   const verb = { type: '動詞變化', answers: ['hablé'] };
