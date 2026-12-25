@@ -27,6 +27,17 @@ test('範例的每一題，標準答案都會被判對；選擇題答案在選�
   }
 });
 
+test('跟讀句子：動詞和單字的例句，去掉重複和空白，最多 6 句', () => {
+  const lines = M.shadowLines(M.parseHomework(raw));
+  assert.equal(lines.length, 6);
+  assert.ok(lines.every((l) => l.text && l.zh));
+  const word = (example) => ({ example, exampleZh: '' });
+  assert.deepEqual(M.shadowLines({ verbs: [word('a')], words: [word('a'), word(''), word('b')] }).map((l) => l.text), ['a', 'b']);
+  assert.equal(M.shadowLines({ verbs: [], words: [...'abcdefgh'].map(word) }).length, 6);
+  const placement = require('node:fs').readFileSync(`${__dirname}/../ai/placement-test.md`, 'utf8');
+  assert.deepEqual(M.shadowLines(M.parseHomework(placement)), []);
+});
+
 test('重音規則', () => {
   const fill = { type: '填空', answers: ['ración'] };
   const verb = { type: '動詞變化', answers: ['hablé'] };

@@ -131,6 +131,16 @@
     };
   }
 
+  // 跟讀用的句子：今天動詞和單字的例句，剛學過、也有翻譯
+  const MAX_SHADOW = 6;
+  function shadowLines(hw) {
+    const seen = new Set();
+    return [...hw.verbs, ...hw.words]
+      .filter((x) => x.example && !seen.has(x.example) && seen.add(x.example))
+      .slice(0, MAX_SHADOW)
+      .map((x) => ({ text: x.example, zh: x.exampleZh }));
+  }
+
   function setField(text, sectionName, itemName, key, value) {
     const doc = scan(text);
     const section = findSection(doc, sectionName);
@@ -185,7 +195,7 @@
     return text;
   }
 
-  const api = { mergeAnswers, scan, parseHomework, setField, setMeta, setQuotedSection };
+  const api = { mergeAnswers, scan, parseHomework, shadowLines, setField, setMeta, setQuotedSection };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.Markdown = api;
 })(typeof window !== 'undefined' ? window : globalThis);

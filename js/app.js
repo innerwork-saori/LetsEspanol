@@ -54,7 +54,7 @@
     toastTimer = setTimeout(() => t.remove(), 3500);
   }
 
-  const say = (text) => speak(text, () => toast('無法播放。請確認這台裝置有西班牙語音。'));
+  const say = (text, rate) => speak(text, () => toast('無法播放。請確認這台裝置有西班牙語音。'), rate);
 
   function playButton(text) {
     return h('button', {
@@ -108,10 +108,11 @@
   }
   const niceName = (name) => niceDate(name) + (partOf(name) > 1 ? `（第 ${partOf(name)} 份）` : '');
 
-  // ---- 作業流程：複習 → 單字 → 動詞 → 新題目 → 口說 ----
+  // ---- 作業流程：複習 → 單字 → 動詞 → 新題目 → 跟讀 → 口說 ----
   let lesson = null; // { path, date, text, hw, steps, index }
 
   function buildSteps(hw) {
+    const lines = Markdown.shadowLines(hw);
     const ask = (review) => hw.questions.filter((q) => (q.block === '複習') === review)
       .map((q) => ({ kind: 'question', id: q.id }));
     return [
@@ -119,6 +120,7 @@
       ...hw.words.map((word) => ({ kind: 'word', word })),
       ...hw.verbs.map((verb) => ({ kind: 'verb', verb })),
       ...ask(false),
+      ...(lines.length ? [{ kind: 'shadow', lines }] : []),
       ...(hw.speaking ? [{ kind: 'speaking' }] : []),
     ];
   }
@@ -254,7 +256,7 @@
   function showStep() {
     const step = lesson.steps[lesson.index];
     if (!step) return finish();
-    const screens = { word: wordScreen, verb: verbScreen, question: questionScreen, speaking: speakingScreen };
+    const screens = { word: wordScreen, verb: verbScreen, question: questionScreen, shadow: shadowScreen, speaking: speakingScreen };
     return screens[step.kind](step);
   }
 
@@ -443,6 +445,46 @@
       area.remove();
       return ok;
     }
+  }
+
+  // ---- 跟讀（shadowing）：每句播三輪，跟著聲音一起念。不錄音、不評分、不存檔 ----
+  const ROUNDS = [
+    { name: '先聽一次', tip: '先不要念，注意哪裡重、哪裡連在一起。', rate: 0.9 },
+    { name: '慢速跟讀', tip: '聲音一出來就跟著念，只慢半拍，不要等它講完。', rate: 0.7 },
+    { name: '正常速度跟讀', tip: '不看文字再跟一次。念錯不要停，跟上後面就好。', rate: 1, hidden: true },
+  ];
+
+  // top：頁首；done：念完或跳過時執行；doneLabel：最後一句念完的按鈕
+  function shadowing(lines, { top, done, doneLabel }) {
+    function draw(n, round, peek) {
+      const line = lines[n];
+      const now = ROUNDS[round]; // 第一句開始前是 undefined
+      const go = (nextLine, nextRound) => {
+        draw(nextLine, nextRound);
+        say(lines[nextLine].text, ROUNDS[nextRound].rate);
+        document.querySelector('.dock .main').focus({ preventScroll: true });
+      };
+      const covered = now && now.hidden && !peek;
+      let main = ['開始，先聽一次', () => go(n, 0)];
+      if (now && ROUNDS[round + 1]) main = [ROUNDS[round + 1].name, () => go(n, round + 1)];
+      else if (now && lines[n + 1]) main = ['下一句', () => go(n + 1, 0)];
+      else if (now) main = [doneLabel, done];
+      show([top(),
+        h('p', { class: 'task' }, `跟讀 ${n + 1} / ${lines.length}${now ? `：${now.name}` : ''}`),
+        covered ? h('button', { class: 'btn wide covered', type: 'button', onclick: () => draw(n, round, true) }, '看文字') : es(line.text, 'h1', 'prompt'),
+        line.zh && h('p', { class: 'hint' }, line.zh),
+        h('p', { class: 'block' }, now ? now.tip : `跟著聲音一起念出來，練發音和語調。共 ${lines.length} 句，每句播三次，大約 2 分鐘。`),
+        h('button', { class: 'text-btn', type: 'button', onclick: done }, '跳過跟讀'),
+      ], dock(now && h('button', { class: 'btn', type: 'button', onclick: () => say(line.text, now.rate) }, '再播一次'),
+        h('button', { class: 'btn main', type: 'button', onclick: main[1] }, main[0])));
+    }
+    draw(0, -1);
+  }
+
+  function shadowScreen({ lines }) {
+    applyReview(lesson).catch((e) => console.error(e)); // 題目都做完了，先在背景更新
+    const last = lesson.index === lesson.steps.length - 1;
+    shadowing(lines, { top: lessonTop, done: next, doneLabel: last ? '完成今天的作業' : '接著開口聊' });
   }
 
   function speakingScreen() {
@@ -755,6 +797,8 @@
       const waitingForAi = test && finished;
       const contents = [[review, '題複習'], [hw.words.length, '個新單字'], [hw.verbs.length, '個動詞'], [hw.questions.length - review, '題練習']]
         .filter(([n]) => n).map(([n, unit]) => `${n} ${unit}`).join('、');
+      const shadow = Markdown.shadowLines(hw).length;
+      const ending = [shadow && `跟讀 ${shadow} 句`, hw.speaking && '開口聊一段'].filter(Boolean).join('、');
       parts.push(
         h('header', { class: 'title' }, es(hw.title, 'h1'), h('p', {}, hw.meta['主題'])),
         h('p', { class: 'lead' }, !test ? lead : finished ? '測驗做完了，接著請 AI 批改。' : '開始之前，先用 15 題找出你的程度。'),
@@ -763,7 +807,7 @@
         waitingForAi && aiPanel('test'),
         h('p', { class: 'hint' }, finished ? scoreLine(hw)
           : index > 0 ? `做到第 ${index + 1} 步，共 ${steps.length} 步。之前的作答都存好了。`
-            : test ? '' : `今天有 ${contents}${hw.speaking ? '，最後開口聊一段' : ''}。`),
+            : test ? '' : `今天有 ${contents}${ending ? `，最後${ending}` : ''}。`),
         h('div', { class: 'stack' }, h('button', { class: `btn wide${waitingForAi ? '' : ' main'}`, type: 'button', onclick: showStep }, label)),
         index > 0 && Tiles.bench({ count: steps.length, laid: Math.min(index, steps.length) }),
         finished && !test && nextSteps());
@@ -1109,6 +1153,9 @@
       const [text, feedback] = await Promise.all([files.read(homeworkPath(date)), files.read(`批改/${date}.md`)]);
       const hw = Markdown.parseHomework(text || '');
       const answered = hw.questions.filter((q) => q.result);
+      const lines = Markdown.shadowLines(hw);
+      const back = () => showRecord(date);
+      const practice = () => shadowing(lines, { top: () => h('button', { class: 'text-btn', type: 'button', onclick: back }, '離開'), done: back, doneLabel: '念完了，回到紀錄' });
       return [h('button', { class: 'text-btn', type: 'button', onclick: showHistory }, '回到紀錄'),
       es(hw.title, 'h1', 'prompt'), h('p', { class: 'hint' }, `${niceName(date)}，${hw.meta['主題'] || ''}`),
       h('section', { class: 'block' }, h('h2', {}, '我的作答'),
@@ -1118,6 +1165,8 @@
           h('small', { class: `side ${q.result === RESULT.wrong ? 'wrong-text' : q.result === RESULT.pending ? '' : 'right-text'}` },
             q.result === RESULT.pending && feedback ? '已批改' : q.result))))
           : h('p', { class: 'empty' }, '這份作業還沒作答。')),
+      lines.length > 0 && h('section', { class: 'block' }, h('h2', {}, '跟讀'),
+        h('div', { class: 'stack' }, h('button', { class: 'btn wide', type: 'button', onclick: practice }, `跟讀這份作業的 ${lines.length} 句`))),
       hw.speakingNotes && h('section', { class: 'block' }, h('h2', {}, '口說錯誤整理'), h('pre', { class: 'script' }, hw.speakingNotes)),
       feedback && h('section', { class: 'block' }, h('h2', {}, '批改'), renderNotes(feedback)),
       ];

@@ -45,14 +45,14 @@
   };
 
   // 沒有西班牙語音，或 3 秒內沒開始播放，就呼叫 onFail
-  root.speak = function (text, onFail) {
+  root.speak = function (text, onFail, rate = 0.9) {
     const chosen = root.Voices.current();
     if (!synth || (!chosen && synth.getVoices().length)) { onFail(); return; }
     synth.cancel();
     const u = new SpeechSynthesisUtterance(text);
     u.lang = chosen ? chosen.lang : 'es-ES';
     if (chosen) u.voice = chosen;
-    u.rate = 0.9;
+    u.rate = rate;
     let settled = false;
     const fail = () => { if (!settled) { settled = true; onFail(); } };
     u.onstart = () => { settled = true; };
