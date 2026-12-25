@@ -63,6 +63,18 @@
     }, svg('0 0 24 24', '<path d="M4 9v6h4l5 4V5L8 9z" fill="currentColor"/><path d="M16 8.5a5 5 0 0 1 0 7M18.5 6a8.5 8.5 0 0 1 0 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>'));
   }
 
+  // 對錯圖示：頁首的四瓣花。答對盛開，漏重音頭上多一撇，答錯掉了一片花瓣
+  function resultFlower(result) {
+    const wrong = result === RESULT.wrong;
+    const petal = (x, y) => `<circle class="petal" cx="${x}" cy="${y}" r="7.5"/>`;
+    const petals = petal(15, 17) + petal(15, 31) + petal(29, 17) + (wrong ? '' : petal(29, 31));
+    const face = `<circle class="heart" cx="22" cy="24" r="9"/><circle class="eye" cx="18.8" cy="22.8" r="1.4"/><circle class="eye" cx="25.2" cy="22.8" r="1.4"/><path class="line" d="${wrong ? 'M19 28.6q3-3 6 0' : 'M18.6 26q3.4 4 6.8 0'}"/>`;
+    const extra = wrong ? '<ellipse class="petal" cx="36.5" cy="38.5" rx="5.5" ry="3.4" transform="rotate(-14 36.5 38.5)"/>'
+      : result === RESULT.accent ? '<path class="accent" d="M20.5 8.5 25 2.5"/>' : '';
+    const icon = svg('0 0 44 44', `<g${wrong ? ' transform="rotate(-10 22 24)"' : ''}>${petals}${face}</g>${extra}`);
+    return h('span', { class: `flower ${wrong ? 'wrong' : 'right'}`, role: 'img', 'aria-label': result, title: result }, icon, result === RESULT.accent && h('small', {}, '注意重音'));
+  }
+
   let viewId = 0;
   let onToday = false;
   function show(content, dock) {
@@ -1243,8 +1255,8 @@
         answered.length ? h('ul', { class: 'rows' }, answered.map((q) => h('li', {},
           h('div', { class: 'grow' }, h('div', { lang: q.type === '造句' ? undefined : 'es' }, q.prompt),
             h('small', {}, `你寫的：${q.mine}`), h('br'), h('small', {}, `${q.type === '造句' ? '參考說法' : '答案'}：${q.answers[0] || ''}`)),
-          h('small', { class: `side ${q.result === RESULT.wrong ? 'wrong-text' : q.result === RESULT.pending ? '' : 'right-text'}` },
-            q.result === RESULT.pending && feedback ? '已批改' : q.result))))
+          [RESULT.right, RESULT.accent, RESULT.wrong].includes(q.result) ? resultFlower(q.result)
+            : h('small', { class: 'side' }, q.result === RESULT.pending && feedback ? '已批改' : q.result))))
           : h('p', { class: 'empty' }, '這份作業還沒作答。')),
       // 還沒答完就不給翻譯
       hw.reading && h('section', { class: 'block' }, h('h2', {}, '閱讀'), es(hw.reading.title, 'p'), passage(hw.reading),
