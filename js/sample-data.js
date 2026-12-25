@@ -50,6 +50,31 @@
 - 例句: ¿Pedimos algo de picar?
 - 例句翻譯: 我們要不要點些小東西吃？
 
+## 變化表
+
+### pedir
+- 現在完成式: he pedido / has pedido / ha pedido / hemos pedido / habéis pedido / han pedido
+- 簡單過去式: pedí / pediste / pidió / pedimos / pedisteis / pidieron
+- 過去未完成式: pedía / pedías / pedía / pedíamos / pedíais / pedían
+
+### hablar
+- 現在式: hablo / hablas / habla / hablamos / habláis / hablan
+- 現在完成式: he hablado / has hablado / ha hablado / hemos hablado / habéis hablado / han hablado
+- 簡單過去式: hablé / hablaste / habló / hablamos / hablasteis / hablaron
+- 過去未完成式: hablaba / hablabas / hablaba / hablábamos / hablabais / hablaban
+
+### tener
+- 現在式: tengo / tienes / tiene / tenemos / tenéis / tienen
+- 現在完成式: he tenido / has tenido / ha tenido / hemos tenido / habéis tenido / han tenido
+- 簡單過去式: tuve / tuviste / tuvo / tuvimos / tuvisteis / tuvieron
+- 過去未完成式: tenía / tenías / tenía / teníamos / teníais / tenían
+
+### ir
+- 現在式: voy / vas / va / vamos / vais / van
+- 現在完成式: he ido / has ido / ha ido / hemos ido / habéis ido / han ido
+- 簡單過去式: fui / fuiste / fue / fuimos / fuisteis / fueron
+- 過去未完成式: iba / ibas / iba / íbamos / ibais / iban
+
 ## 題目
 
 ### 1

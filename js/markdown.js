@@ -101,6 +101,10 @@
     const doc = scan(text);
     const items = (name) => (findSection(doc, name) || { items: [] }).items;
     const KNOWN_VERB = ['意思', '重點', '例句', '例句翻譯'];
+    const tensesOf = (v) => Object.entries(v.fields)
+      .filter(([k]) => !KNOWN_VERB.includes(k))
+      .map(([name, forms]) => ({ name, forms: splitList(forms) }))
+      .filter((t) => t.forms.length === 6);
     return {
       meta: doc.meta,
       title: doc.title,
@@ -111,11 +115,9 @@
       verbs: items('動詞').map((v) => ({
         verb: v.name, meaning: v.fields['意思'] || '', focus: v.fields['重點'] || '',
         example: v.fields['例句'] || '', exampleZh: v.fields['例句翻譯'] || '',
-        tenses: Object.entries(v.fields)
-          .filter(([k]) => !KNOWN_VERB.includes(k))
-          .map(([name, forms]) => ({ name, forms: splitList(forms) }))
-          .filter((t) => t.forms.length === 6),
+        tenses: tensesOf(v),
       })),
+      tables: items('變化表').map((v) => ({ verb: v.name, tenses: tensesOf(v) })), // 只給動詞頁練習，不進課程
       questions: items('題目').map((q) => ({
         id: q.name, type: q.fields['類型'] || '填空', block: q.fields['區塊'] || '新內容',
         source: q.fields['來源'] || '', tense: q.fields['時態'] || '',

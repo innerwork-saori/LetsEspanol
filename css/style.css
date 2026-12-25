@@ -113,6 +113,10 @@ summary { cursor: pointer; padding: .5rem 0; }
 .forms th, .forms td { text-align: left; padding: .5rem .9rem; border: 1px solid var(--line); font-family: var(--es); font-size: 1.125rem; }
 .forms th { font-weight: 400; color: var(--muted); width: 45%; }
 .forms td { font-weight: 700; }
+.forms small { display: block; font-family: var(--zh); font-size: .875rem; font-weight: 400; }
+.forms input { display: block; width: 100%; min-height: 2.75rem; padding: .25rem .6rem; border: 2px solid var(--sea); border-radius: 6px; background: #fff; }
+.forms .is-right { background: var(--good-bg); }
+.forms .is-wrong { background: var(--bad-bg); }
 
 /* 題目 */
 .task { color: var(--muted); font-weight: 600; }
@@ -159,6 +163,7 @@ label { display: block; font-weight: 600; }
 .feedback ul { padding-left: 1.25rem; }
 
 /* 清單 */
+.hint + .rows { margin-top: .5rem; }
 .rows { list-style: none; background: var(--glaze); border-radius: 6px; }
 .rows li { display: flex; align-items: center; gap: .75rem; padding: .75rem 1rem; }
 .rows li + li { border-top: 1px solid #dbe2dc; }

@@ -74,6 +74,20 @@ test('間隔複習', () => {
   assert.ok(R.isDue({}, TODAY));
 });
 
+test('動詞的變化表：合併各時態，同一時態用最新的', () => {
+  const hw = (verb, tense, forms) => M.parseHomework(`## 動詞\n\n### ${verb}\n- 意思: 住\n- ${tense}: ${forms}\n`);
+  const list = [hw('vivir', '現在式', 'a / b / c / d / e / f'), hw('ir', '現在式', 'voy / vas / va / vamos / vais / van'),
+    hw('vivir', '現在式', 'vivo / vives / vive / vivimos / vivís / viven'), hw('vivir', '未來式', 'viviré / vivirás / vivirá / viviremos / viviréis / vivirán')];
+  const found = R.verbLessons(list, 'vivir');
+  assert.deepEqual(found.tenses.map((t) => [t.name, t.forms[4]]), [['現在式', 'vivís'], ['未來式', 'viviréis']]);
+  assert.equal(found.meaning, '住');
+  assert.deepEqual(R.verbLessons(list, 'hablar').tenses, []);
+  // 附的變化表只進動詞頁，不影響課程和複習
+  const extra = M.parseHomework('## 變化表\n\n### vivir\n- 命令式: — / vive / viva / vivamos / vivid / vivan\n- 簡單過去式: viví / viviste / vivió / vivimos / vivisteis / vivieron\n');
+  assert.deepEqual(R.verbLessons([...list, extra], 'vivir').tenses.map((t) => t.name), ['現在式', '簡單過去式', '未來式', '命令式']);
+  assert.deepEqual([extra.verbs, R.summarize(extra)], [[], []]);
+});
+
 test('同一天多份作業：取最新的一份，不受其他日期影響', () => {
   const paths = ['2026-12-30-3', '2026-12-31', '2026-12-31-2'].map(R.homeworkPath);
   assert.equal(R.newestHomework(paths, TODAY), '作業/2026/12/2026-12-31-2.md');
@@ -117,5 +131,8 @@ test('出題規則裡的範例、程度測驗和試用作業都符合格式', ()
   const rules = fs.readFileSync(`${__dirname}/../ai/rules.md`, 'utf8').replace(/\r\n/g, '\n');
   const example = rules.match(/## 作業檔的格式\n\n```markdown\n([\s\S]*?)\n```/)[1];
   assert.deepEqual(check(example), ['沒有口說提示詞'].filter(() => !M.parseHomework(example).speaking));
+  assert.deepEqual(M.parseHomework(raw).verbs.map((v) => v.tenses.length), [1]);
+  assert.match(check(raw.replace('voy / vas', 'voy')).join(), /變化表「ir」：不是 6 格/);
+  assert.match(check(raw.replace('過去未完成式: iba', '不完全過去式: iba')).join(), /不認得的時態/);
   assert.ok(check(raw.replace('答案: Vale', '答案: Hola')).length);
 });

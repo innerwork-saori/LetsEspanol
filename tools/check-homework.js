@@ -2,6 +2,7 @@
 const fs = require('fs');
 const M = require('../js/markdown.js');
 const G = require('../js/grading.js');
+const { TENSES } = require('../js/review.js');
 
 const TYPES = ['選擇', '填空', '動詞變化', '造句'];
 
@@ -15,6 +16,14 @@ function check(text) {
   if (!hw.questions.length) out.push('沒有題目');
   const verbs = (doc.sections.find((s) => s.name === '動詞') || { items: [] }).items;
   if (hw.verbs.some((v) => !v.tenses.length) || verbs.length !== hw.verbs.length) out.push('動詞變化表不是 6 格');
+  const tables = (doc.sections.find((s) => s.name === '變化表') || { items: [] }).items;
+  tables.forEach((item, i) => {
+    const bad = (m) => out.push(`變化表「${item.name}」：${m}`);
+    const names = Object.keys(item.fields);
+    if (!names.length) bad('沒有時態');
+    names.filter((n) => !TENSES.includes(n)).forEach((n) => bad(`不認得的時態「${n}」`));
+    if (hw.tables[i].tenses.length !== names.length) bad('不是 6 格');
+  });
   const seen = new Set();
   hw.questions.forEach((q) => {
     const bad = (m) => out.push(`第 ${q.id} 題：${m}`);

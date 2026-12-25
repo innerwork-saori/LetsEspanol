@@ -272,15 +272,28 @@
     ], dock(nextButton('記住了，下一個')));
   }
 
+  const formsTable = (forms) => h('table', { class: 'forms' }, h('tbody', {}, forms.map((f, i) =>
+    h('tr', {}, h('th', { scope: 'row', lang: 'es' }, PRONOUNS[i]), h('td', { lang: 'es' }, f)))));
+
+  // 手機鍵盤不好打的字母。getInput 回傳要插入的輸入框
+  const accentKeys = (letters, getInput) => h('div', { class: 'accents', role: 'group', 'aria-label': '插入特殊字母' },
+    [...letters].map((ch) => h('button', {
+      type: 'button', lang: 'es',
+      onpointerdown: (e) => e.preventDefault(), // 保持鍵盤開著
+      onclick: () => {
+        const input = getInput();
+        input.setRangeText(ch, input.selectionStart, input.selectionEnd, 'end');
+        input.dispatchEvent(new Event('input'));
+      },
+    }, ch)));
+
   function verbScreen({ verb }) {
     show([lessonTop(),
       h('p', { class: 'task' }, '今天的動詞'),
       h('div', { class: 'word-head' }, es(verb.verb, 'h1'), playButton(verb.verb)),
       h('p', { class: 'meaning' }, verb.meaning),
       h('p', { class: 'hint' }, verb.focus),
-      verb.tenses.map((t) => h('section', { class: 'block' }, h('h2', {}, t.name),
-        h('table', { class: 'forms' }, h('tbody', {}, t.forms.map((f, i) =>
-          h('tr', {}, h('th', { scope: 'row', lang: 'es' }, PRONOUNS[i]), h('td', { lang: 'es' }, f))))))),
+      verb.tenses.map((t) => h('section', { class: 'block' }, h('h2', {}, t.name), formsTable(t.forms))),
       exampleLine(verb.example, verb.exampleZh),
     ], dock(nextButton('開始練習')));
   }
@@ -334,16 +347,7 @@
           if (!check.disabled) check.click();
         },
       });
-      const insert = (ch) => {
-        input.setRangeText(ch, input.selectionStart, input.selectionEnd, 'end');
-        input.dispatchEvent(new Event('input'));
-      };
-      const accents = h('div', { class: 'accents', role: 'group', 'aria-label': '插入特殊字母' },
-        [...`áéíóúüñ${writing ? '¿¡' : ''}`].map((ch) => h('button', {
-          type: 'button', lang: 'es',
-          onpointerdown: (e) => e.preventDefault(), // 保持鍵盤開著
-          onclick: () => insert(ch),
-        }, ch)));
+      const accents = accentKeys(`áéíóúüñ${writing ? '¿¡' : ''}`, () => input);
       getAnswer = () => input.value.trim();
       control = h('div', {}, input, accents);
       lock = () => { input.disabled = true; accents.remove(); };
@@ -673,6 +677,7 @@
     'eb632c1ddba9f25462446286f9bdeafbc84568b0d5633f929e8045d7810ea9b9',
     'dc4d2bf5bb596387e1d503edd4f3c500623e1146f9be8f773954ab5e97c9e934',
     '89b78c310100449352a9f2917378185defab0ef0f137312ef383dc86863ff297',
+    '0de14f33d2a89c82a55bcf437c8d7af456c858c7fa0ed961c133a2fda7f38b68',
   ];
   let rulesReady = null;
   async function sha256(text) {
@@ -967,11 +972,88 @@
       const [words, verbs] = await Promise.all([cardsIn('單字'), cardsIn('動詞')]);
       return [h('h1', { class: 'prompt zh' }, '學過的單字和動詞'),
         [['單字', words], ['動詞', verbs]].map(([name, cards]) => h('section', { class: 'block' }, h('h2', {}, `${name}（${cards.length}）`),
-          cards.length ? h('ul', { class: 'rows' }, cards.map((c) => h('li', {},
-            h('div', { class: 'grow' }, es(c.name, 'div'), h('small', {}, c.meta['意思'] || '')),
-            h('small', { class: 'side' }, Review.isDue(c.meta, date) ? '該複習了' : `${c.meta['下次複習'].slice(5).replace('-', '/')} 複習`),
-            playButton(c.name)))) : h('p', { class: 'empty' }, '做完第一份作業後，這裡會出現學過的字。')))];
+          name === '動詞' && cards.length > 0 && h('p', { class: 'hint' }, '點一個動詞，看變化表並練習。'),
+          cards.length ? h('ul', { class: 'rows' }, cards.map((c) => {
+            const row = [h('div', { class: 'grow' }, es(c.name, 'div'), h('small', {}, c.meta['意思'] || '')),
+              h('small', { class: 'side' }, Review.isDue(c.meta, date) ? '該複習了' : `${c.meta['下次複習'].slice(5).replace('-', '/')} 複習`)];
+            return h('li', {}, name === '動詞'
+              ? h('button', { class: 'row', type: 'button', onclick: () => showVerb(c.name, c.meta['意思']) }, row) : row,
+            playButton(c.name));
+          })) : h('p', { class: 'empty' }, '做完第一份作業後，這裡會出現學過的字。')))];
     });
+  }
+
+  // 動詞的變化表來自歷次作業：教它的時候，和複習到它的時候
+  function showVerb(name, meaning) {
+    return load(tabs('單字'), async () => {
+      const homeworks = (await files.readAll('作業')).map((f) => Markdown.parseHomework(f.text));
+      const verb = Review.verbLessons(homeworks, name);
+      return [h('button', { class: 'text-btn', type: 'button', onclick: showCards }, '回到單字'),
+        h('div', { class: 'word-head' }, es(name, 'h1'), playButton(name)),
+        h('p', { class: 'meaning' }, meaning || verb.meaning),
+        verb.focus && h('p', { class: 'hint' }, verb.focus),
+        verb.tenses.map((t, i) => h('section', { class: 'block' }, h('h2', {}, t.name),
+          h('details', { open: i === 0 }, h('summary', {}, '變化表'), formsTable(t.forms)),
+          h('div', { class: 'stack' }, h('button', {
+            class: 'btn wide', type: 'button', onclick: () => practiceForms(name, t, () => showVerb(name, meaning)),
+          }, `練習${t.name}`)))),
+        verb.tenses.length ? h('p', { class: 'hint' }, '這裡可以隨時練，不會改變下次複習的日期。作業複習到這個動詞時，會依你的程度補上其他時態。')
+          : h('p', { class: 'empty block' }, '還沒有這個動詞的變化表。等作業教到或複習到它，就會出現在這裡。'),
+        exampleLine(verb.example, verb.exampleZh)];
+    });
+  }
+
+  // 蓋住變化表，自己填。only 是要練的人稱，沒有給就全部練
+  function practiceForms(name, tense, back, only) {
+    const blank = (form) => !/\p{L}/u.test(form); // 命令式沒有 yo，會寫成「—」
+    const people = (only || PRONOUNS.map((_, i) => i)).filter((i) => !blank(tense.forms[i]));
+    let current;
+    const inputs = people.map((i, n) => h('input', {
+      type: 'text', lang: 'es', 'aria-label': PRONOUNS[i], autocomplete: 'off', autocapitalize: 'none', autocorrect: 'off', spellcheck: 'false',
+      enterkeyhint: n < people.length - 1 ? 'next' : 'done',
+      onfocus: (e) => { current = e.currentTarget; },
+      oninput: () => { check.disabled = !inputs.some((x) => x.value.trim()); },
+      onkeydown: (e) => {
+        if (e.key !== 'Enter' || e.isComposing || e.repeat) return;
+        e.preventDefault();
+        if (inputs[n + 1]) inputs[n + 1].focus();
+        else if (!check.disabled) check.click();
+      },
+    }));
+    const cells = inputs.map((input) => h('td', { lang: 'es' }, input));
+    const accents = accentKeys('áéíóúüñ', () => inputs.find((x) => x === document.activeElement) || current || inputs[0]);
+    const verdict = h('div', { 'aria-live': 'polite' });
+    const check = h('button', { class: 'btn main', type: 'button', disabled: true, onclick: grade }, '對答案');
+    const skip = h('button', { class: 'btn', type: 'button', onclick: grade }, '看答案');
+
+    function grade() {
+      const missed = [];
+      people.forEach((i, n) => {
+        const q = { type: '動詞變化', answers: tense.forms[i].split('|').map((a) => a.trim()) };
+        const mine = inputs[n].value.trim();
+        const right = Grading.grade(q, mine) === RESULT.right;
+        if (!right) missed.push(i);
+        const note = right ? '答對' : !mine ? '沒有填' : `${Grading.onlyAccentWrong(q, mine) ? '只差重音，' : ''}你寫的：${mine}`;
+        cells[n].className = right ? 'is-right' : 'is-wrong';
+        cells[n].replaceChildren(q.answers.join(' / '), h('small', {}, note));
+      });
+      accents.remove();
+      verdict.replaceChildren(h('div', { class: `verdict ${missed.length ? 'wrong' : 'right'}` },
+        h('h2', {}, missed.length ? `${people.length} 個答對 ${people.length - missed.length} 個` : '全部答對了')));
+      const again = h('button', { class: 'btn main', type: 'button', onclick: () => practiceForms(name, tense, back, missed.length ? missed : undefined) },
+        missed.length ? `再練錯的 ${missed.length} 個` : '全部再練一次');
+      document.querySelector('.dock > div').replaceChildren(h('button', { class: 'btn', type: 'button', onclick: back }, '結束練習'), again);
+      again.focus({ preventScroll: true });
+      verdict.scrollIntoView({ block: 'nearest' });
+    }
+
+    show([h('button', { class: 'text-btn', type: 'button', onclick: back }, '離開'),
+      h('p', { class: 'task' }, `填入${tense.name}的變化，重音也要寫對`),
+      h('div', { class: 'word-head' }, es(name, 'h1')),
+      h('table', { class: 'forms' }, h('tbody', {}, people.map((i, n) =>
+        h('tr', {}, h('th', { scope: 'row', lang: 'es' }, PRONOUNS[i]), cells[n])))),
+      accents, verdict], dock(skip, check));
+    inputs[0].focus({ preventScroll: true });
   }
 
   function showHistory() {

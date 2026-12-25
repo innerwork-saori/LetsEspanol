@@ -70,6 +70,22 @@
     return [...cards.values()];
   }
 
+  const TENSES = ['現在式', '現在完成式', '簡單過去式', '過去未完成式', '未來式', '條件式', '命令式', '虛擬式現在式'];
+
+  // 一個動詞在歷次作業出現過的變化表（教過的，加上「變化表」附的）。同一個時態用最新的一份。homeworks 由舊到新。
+  function verbLessons(homeworks, name) {
+    const path = cardPath('動詞', name);
+    const out = { meaning: '', focus: '', example: '', exampleZh: '', tenses: [] };
+    const tenses = new Map();
+    homeworks.flatMap((hw) => [...hw.tables, ...hw.verbs]).filter((v) => cardPath('動詞', v.verb) === path).forEach((v) => {
+      ['meaning', 'focus', 'example', 'exampleZh'].forEach((k) => { if (v[k]) out[k] = v[k]; });
+      v.tenses.forEach((t) => tenses.set(t.name, t));
+    });
+    const order = (t) => (TENSES.includes(t.name) ? TENSES.indexOf(t.name) : TENSES.length);
+    out.tenses = [...tenses.values()].sort((a, b) => order(a) - order(b));
+    return out;
+  }
+
   // 回傳更新後的卡片內容。同一天重複套用不會重複計算。
   function updateCard(existing, card, date) {
     let text = existing || `---\n類型: ${card.kind}\n---\n\n# ${card.name}\n`;
@@ -114,7 +130,7 @@
   // 沒有「下次複習」的卡（例如在 Obsidian 手動新增的）視為該複習了
   const isDue = (meta, today) => !meta['下次複習'] || meta['下次複習'] <= today;
 
-  const api = { dateString, addDays, MAX_PER_DAY, homeworkPath, partOf, newestHomework, nextInterval, cardPath, summarize, updateCard, indexRow, updateIndex, isDue };
+  const api = { TENSES, dateString, addDays, MAX_PER_DAY, homeworkPath, partOf, newestHomework, nextInterval, cardPath, summarize, verbLessons, updateCard, indexRow, updateIndex, isDue };
   if (node) module.exports = api;
   else root.Review = api;
 })(typeof window !== 'undefined' ? window : globalThis);
