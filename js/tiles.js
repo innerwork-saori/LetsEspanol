@@ -1,56 +1,78 @@
-// 格拉西亞大道的六角磚。海星和章魚畫在六個角上，三塊磚相鄰才拼得完整；中央是菊石。
+// 作業進度：高第在桂爾公園用的碎磚拼貼（trencadís）。一段波浪長椅，每做完一步就多貼一段。
 (function (root) {
   'use strict';
-  const R = 20; // 中心到角的距離
-  const W = R * Math.sqrt(3);
-  const ROW = R * 1.5;
-  const f = (n) => n.toFixed(2);
-  const polar = (r, a) => `${f(r * Math.cos(a))} ${f(r * Math.sin(a))}`;
-  const corner = (k, r = R) => [r * Math.cos((k * 60 - 90) * Math.PI / 180), r * Math.sin((k * 60 - 90) * Math.PI / 180)];
-  const hexagon = (r) => `M${[0, 1, 2, 3, 4, 5].map((k) => corner(k, r).map(f).join(' ')).join('L')}Z`;
+  const WIDTH = 360;
+  const HEIGHT = 66;
+  const RIM = 9; // 椅背上緣的一排磚
+  const WAVE = 8;
+  const f = (n) => n.toFixed(1);
+  const wave = (x) => WAVE * Math.sin((x / WIDTH) * Math.PI * 4);
 
-  function starfish() {
-    const step = Math.PI / 5;
-    let d = '';
-    for (let i = 0; i < 5; i++) {
-      const a = i * 2 * step - Math.PI / 2;
-      d += `${i ? '' : `M${polar(3.2, a - step)}`}Q${polar(4.6, a - step * 0.35)} ${polar(9.4, a + 0.12)}Q${polar(5.4, a + step * 0.5)} ${polar(3.2, a + step)}`;
-      d += `M${polar(1.4, a)}L${polar(6.2, a + 0.06)}M${polar(3.2, a + step)}`;
-    }
-    return d;
+  // 固定的亂數，每次打開都是同一張長椅
+  function random(seed) {
+    let s = seed;
+    return () => { s = (s * 16807) % 2147483647; return s / 2147483647; };
   }
 
-  function octopus() {
-    let d = 'M2.3 0A2.3 2.3 0 1 1-2.3 0A2.3 2.3 0 1 1 2.3 0';
-    for (let i = 0; i < 6; i++) {
-      const a = i * Math.PI / 3 + 0.3;
-      d += `M${polar(2.3, a)}C${polar(5, a - 0.5)} ${polar(8, a - 0.1)} ${polar(8.6, a + 0.35)}C${polar(8.8, a + 0.62)} ${polar(6.4, a + 0.72)} ${polar(6.3, a + 0.42)}`;
+  // 每塊碎磚的中心點和部位。四瓣花是頁首的巴塞隆納之花
+  function seeds() {
+    const rand = random(1906);
+    const out = [];
+    const flowers = [45, 135, 225, 315].map((x) => ({ x, y: 38 }));
+    const around = (cx, cy, r, n, turn, part) => {
+      for (let i = 0; i < n; i++) {
+        const a = turn + (i / n) * 2 * Math.PI;
+        out.push({ x: cx + r * Math.cos(a), y: cy + r * Math.sin(a), part });
+      }
+    };
+    flowers.forEach(({ x, y }, n) => {
+      around(x, y, 3.2, 3, 0.4 + n, 'heart');
+      for (let k = 0; k < 4; k++) {
+        const a = Math.PI / 4 + (k * Math.PI) / 2;
+        around(x + 15 * Math.cos(a), y + 15 * Math.sin(a), 4.2, 3, a, n % 2 ? 'petal-b' : 'petal-a');
+        const gap = a + Math.PI / 4; // 花瓣之間的凹處
+        around(x + 14.5 * Math.cos(gap), y + 14.5 * Math.sin(gap), 0, 1, 0, 'field');
+        around(x + 23 * Math.cos(gap), y + 23 * Math.sin(gap), 0, 1, 0, 'field');
+      }
+    });
+    for (let x = 5; x < WIDTH; x += 10) out.push({ x: x + rand() * 3 - 1.5, y: RIM / 2, part: 'rim' });
+    for (let y = RIM + 5; y < HEIGHT; y += 9.5) {
+      for (let x = 4; x < WIDTH; x += 10) {
+        const p = { x: x + rand() * 7 - 3.5, y: y + rand() * 5 - 2.5, part: 'field' };
+        if (flowers.every((c) => Math.hypot(c.x - p.x, c.y - p.y) > 27)) out.push(p);
+      }
     }
-    return d;
+    return out;
   }
 
-  function ammonite() {
-    const turns = 2.4;
-    const radius = (t) => 0.8 + 7.4 * (t ** 1.35);
-    const at = (t) => t * turns * 2 * Math.PI - 0.5;
-    let d = '';
-    for (let i = 0; i <= 90; i++) d += `${i ? 'L' : 'M'}${polar(radius(i / 90), at(i / 90))}`;
-    for (let i = 0; i < 13; i++) { // 殼上的肋紋
-      const t = 0.61 + i * 0.03;
-      const inner = radius(Math.max(0, t - 1 / turns));
-      d += `M${polar(inner + 0.7, at(t) - 0.12)}L${polar(radius(t) - 0.5, at(t))}`;
-    }
-    return d;
+  // 保留多邊形裡離 a 比離 b 近的部分，邊上留一點縫當水泥
+  function cut(shape, a, b) {
+    const dx = b.x - a.x;
+    const dy = b.y - a.y;
+    const length = Math.hypot(dx, dy);
+    const side = ([x, y]) => ((x - (a.x + b.x) / 2) * dx + (y - (a.y + b.y) / 2) * dy) / length + 0.55;
+    return shape.flatMap((p, i) => {
+      const q = shape[(i + 1) % shape.length];
+      const [sp, sq] = [side(p), side(q)];
+      const cross = (sp < 0) !== (sq < 0) ? [[p[0] + ((q[0] - p[0]) * sp) / (sp - sq), p[1] + ((q[1] - p[1]) * sp) / (sp - sq)]] : [];
+      return sp < 0 ? [p, ...cross] : cross;
+    });
   }
 
-  const placed = (d, k) => { const [x, y] = corner(k); return `<path d="${d}" transform="translate(${f(x)} ${f(y)})"/>`; };
-  const motifs = [0, 2, 4].map((k) => placed(starfish(), k)).join('')
-    + [1, 3, 5].map((k) => placed(octopus(), k)).join('')
-    + `<path d="${ammonite()}"/>`;
-  // 亮線往右下偏一點，看起來像壓進水泥的凹槽
-  const relief = `<g clip-path="url(#hex-clip)" fill="none" stroke-linecap="round" stroke-linejoin="round">
-    <g stroke="#b9d3cb" stroke-width="1" transform="translate(.55 .55)">${motifs}</g>
-    <g stroke="#2f6863" stroke-width="1">${motifs}</g></g>`;
+  let shards = null;
+  function makeShards() {
+    const points = seeds();
+    return points.map((a) => {
+      const top = a.part === 'rim' ? 0 : RIM + 0.6;
+      const bottom = a.part === 'rim' ? RIM - 0.6 : HEIGHT;
+      let shape = [[0, top], [WIDTH, top], [WIDTH, bottom], [0, bottom]];
+      points.forEach((b) => {
+        const sameBand = (a.part === 'rim') === (b.part === 'rim');
+        if (b !== a && sameBand && Math.abs(b.x - a.x) < 40) shape = cut(shape, a, b);
+      });
+      return { ...a, d: shape.length > 2 ? `M${shape.map(([x, y]) => `${f(x)} ${f(y + wave(x))}`).join('L')}Z` : '' };
+    });
+  }
 
   function svg(markup) {
     const t = document.createElement('template');
@@ -58,51 +80,33 @@
     return t.content.firstElementChild;
   }
 
-  function install() {
-    document.body.append(svg(`<svg width="0" height="0" class="defs" aria-hidden="true"><defs>
-      <clipPath id="hex-clip"><path d="${hexagon(R - 0.35)}"/></clipPath>
-      <g id="hex-relief">${relief}</g></defs></svg>`));
-  }
-
-  // 三排蜂巢：相鄰兩排剛好差一塊，任何數量都排得出來
-  function threeRows(n) {
-    if (n < 6) return [n];
-    const m = Math.round(n / 3);
-    return { 0: [m - 1, m, m + 1], 1: [m, m + 1, m], '-1': [m, m - 1, m] }[n - 3 * m];
-  }
-
-  const TONES = ['#7fa9a0', '#86aea4', '#78a299'];
-
-  function floor({ rows, laid, label, cls = '', current = false }) {
-    const widest = Math.max(...rows);
-    const total = rows.reduce((a, b) => a + b, 0);
-    let i = 0;
-    let tiles = '';
-    rows.forEach((count, r) => {
-      for (let c = 0; c < count; c++, i++) {
-        const x = (widest - count) * W / 2 + c * W + W / 2;
-        const y = r * ROW + R;
-        const state = i < laid ? `laid${current && i === laid - 1 ? ' just-laid' : ''}` : i === laid && current ? 'now' : 'bare';
-        tiles += `<g transform="translate(${f(x)} ${f(y)})"><g class="${state}"><path d="${hexagon(R - 0.35)}"${i < laid ? ` fill="${TONES[(i * 2 + r) % 3]}"` : ''}/>${i < laid ? '<use href="#hex-relief"/>' : ''}</g></g>`;
-      }
+  function bench({ count, laid, label, cls = '' }) {
+    shards = shards || makeShards();
+    const groups = new Map();
+    shards.forEach((s, i) => {
+      const step = Math.min(count - 1, Math.floor((s.x / WIDTH) * count));
+      const state = step < laid ? `laid ${s.part} tone-${i % 3}` : step === laid ? 'now' : 'bare';
+      groups.set(state, (groups.get(state) || '') + s.d);
     });
-    const el = svg(`<svg viewBox="-1 -1 ${f(widest * W + 2)} ${f((rows.length - 1) * ROW + 2 * R + 2)}" role="img">${tiles}</svg>`);
-    el.setAttribute('class', `floor ${cls}`);
-    el.setAttribute('aria-label', label || `進度：${laid} / ${total}`);
+    const el = svg(`<svg viewBox="-1 ${-WAVE - 1} ${WIDTH + 2} ${HEIGHT + 2 * WAVE + 2}" role="img">${
+      [...groups].map(([state, d]) => `<path class="${state}" d="${d}"/>`).join('')}</svg>`);
+    el.setAttribute('class', `bench ${cls}`);
+    el.setAttribute('aria-label', label || `進度：${laid} / ${count}`);
     return el;
   }
 
-  // 作業進行中的細長進度條，太小了所以不畫圖案
+  // 作業進行中的細長進度條，太小了所以只用素面的磚
   function strip(count, laid) {
+    const W = 34;
     let tiles = '';
     for (let i = 0; i < count; i++) {
-      tiles += `<path class="${i < laid ? 'laid' : i === laid ? 'now' : 'bare'}" transform="translate(${f(i * W + W / 2)} ${R})" d="${hexagon(R - 1.5)}"/>`;
+      tiles += `<path class="${i < laid ? 'laid' : i === laid ? 'now' : 'bare'}" d="M${i * W + 2} ${i % 2 ? 5 : 2}L${i * W + 32} ${i % 2 ? 2 : 5}L${i * W + 32} ${i % 2 ? 27 : 30}L${i * W + 2} ${i % 2 ? 30 : 27}Z"/>`;
     }
-    const el = svg(`<svg viewBox="-1 -1 ${f(count * W + 2)} ${2 * R + 2}" role="img">${tiles}</svg>`);
+    const el = svg(`<svg viewBox="0 0 ${count * W} 32" role="img">${tiles}</svg>`);
     el.setAttribute('class', 'strip');
     el.setAttribute('aria-label', `進度：${laid} / ${count}`);
     return el;
   }
 
-  root.Tiles = { install, floor, strip, threeRows };
+  root.Tiles = { bench, strip };
 })(window);

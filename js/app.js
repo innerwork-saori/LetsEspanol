@@ -491,10 +491,10 @@
   function showResult() {
     const test = isTest(lesson.hw) && !isDemo();
     show([
-      h('h1', { class: 'prompt zh' }, test ? '測驗完成了' : '今天的路鋪好了'),
+      h('h1', { class: 'prompt zh' }, test ? '測驗完成了' : '今天的作業完成了'),
       h('p', { class: 'hint' }, scoreLine(lesson.hw)),
       test && aiPanel('test'),
-      Tiles.floor({ rows: [3, 4, 5, 4, 3], laid: 19, cls: 'paved', label: '鋪滿海星、章魚和菊石圖案的六角磚' }),
+      Tiles.bench({ count: lesson.steps.length, laid: lesson.steps.length, cls: 'finished', label: '貼滿碎磚花朵的波浪長椅' }),
       !test && nextSteps(),
       missedList(lesson.hw),
     ], dock(h('button', { class: test ? 'btn' : 'btn main', type: 'button', onclick: showToday }, '回到今天')));
@@ -765,7 +765,7 @@
           : index > 0 ? `做到第 ${index + 1} 步，共 ${steps.length} 步。之前的作答都存好了。`
             : test ? '' : `今天有 ${contents}${hw.speaking ? '，最後開口聊一段' : ''}。`),
         h('div', { class: 'stack' }, h('button', { class: `btn wide${waitingForAi ? '' : ' main'}`, type: 'button', onclick: showStep }, label)),
-        Tiles.floor({ rows: Tiles.threeRows(steps.length), laid: Math.min(index, steps.length), current: !finished }),
+        index > 0 && Tiles.bench({ count: steps.length, laid: Math.min(index, steps.length) }),
         finished && !test && nextSteps());
       if (feedback && finished) parts.push(feedbackCard(feedback, false));
     } else if (needsTest) {
@@ -1132,7 +1132,6 @@
   }
 
   async function start() {
-    Tiles.install();
     const query = location.search;
     if (query) history.replaceState(null, '', location.pathname); // 登入代碼不留在網址列
     let message;

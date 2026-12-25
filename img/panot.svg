@@ -6,9 +6,9 @@
       <circle r="12.3"/>
     </g>
   </defs>
-  <rect width="80" height="80" fill="#d9dfd9"/>
-  <rect x="1.2" y="1.2" width="77.6" height="77.6" fill="#8c9991"/>
-  <rect x="1.2" y="1.2" width="77.6" height="75.8" fill="#bcc5bd"/>
-  <use href="#flor" xlink:href="#flor" transform="translate(38.4 38.2)" stroke="#84918a" stroke-width="4.2"/>
-  <use href="#flor" xlink:href="#flor" transform="translate(40 40)" stroke="#dde3dd" stroke-width="4.2"/>
+  <rect width="80" height="80" fill="#d6ecd4"/>
+  <rect x="1.2" y="1.2" width="77.6" height="77.6" fill="#8a9a89"/>
+  <rect x="1.2" y="1.2" width="77.6" height="75.8" fill="#b7c8b5"/>
+  <use href="#flor" xlink:href="#flor" transform="translate(38.4 38.2)" stroke="#82937f" stroke-width="4.2"/>
+  <use href="#flor" xlink:href="#flor" transform="translate(40 40)" stroke="#d6f0d4" stroke-width="4.2"/>
 </svg>
