@@ -30,7 +30,7 @@ Dropbox 登入只接受登記過的網址，本機必須是 `http://localhost:87
 
 ### 出題規則
 
-`ai/rules.md` 是規則的唯一來源，網站把它放進 Dropbox 成為 `出題規則.md`。`ai/schedule-prompt.txt`、`ai/run-now-prompt.txt` 和 `ai/daily-espanol/SKILL.md` 只負責找到規則並照做，不要把規則複製過去。
+`ai/rules.md` 是規則的唯一來源，網站把它放進 Dropbox 成為 `出題規則.md`。`ai/schedule-prompt.txt`、`ai/run-now-prompt.txt`、`ai/extra-prompt.txt` 和 `ai/daily-espanol/SKILL.md` 只負責找到規則並照做，不要把規則複製過去。
 
 網站會自動更新使用者 Dropbox 裡沒改過的舊規則，靠的是比對雜湊值。**改 `ai/rules.md` 之前，先把目前內容的 SHA-256（換行為 LF）加進 `js/app.js` 的 `OLD_RULES`**，否則已安裝的人會停在舊版。
 
@@ -51,7 +51,7 @@ Dropbox 登入只接受登記過的網址，本機必須是 `http://localhost:87
 
 ### 流程
 
-- 第一份作業是網站提供的程度測驗（`種類: 程度測驗`）。做完當天，AI 另外建立 `日期-2.md` 作為第一份正式作業，所以同一天可能有兩份，`newestToday()` 取較新的那份。
+- 第一份作業是網站提供的程度測驗（`種類: 程度測驗`）。做完當天，AI 另外建立 `日期-2.md` 作為第一份正式作業。使用者也可以按「再來一份」加做，所以同一天最多有 3 份（到 `日期-3.md`，上限是 `review.js` 的 `MAX_PER_DAY`，規則裡也寫了），`newestToday()` 取最新的那份。排程不能觸發加做。
 - 比較日期檔名時先去掉 `.md`，否則 `日期-2.md` 會排在 `日期.md` 前面。
 - 每個畫面都要讓使用者知道下一步，或正在等什麼、等多久。
 

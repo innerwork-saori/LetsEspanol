@@ -97,13 +97,14 @@
   const dock = (...buttons) => h('div', { class: 'dock' }, h('div', {}, buttons));
 
   const today = () => Review.dateString(new Date());
-  const homeworkPath = (date) => `作業/${date.slice(0, 4)}/${date.slice(5, 7)}/${date}.md`;
-  const dateOf = (path) => path.split('/').pop().replace('.md', ''); // 測驗當天的第一份作業是「日期-2」
+  const { homeworkPath, partOf } = Review;
+  const dateOf = (path) => path.split('/').pop().replace('.md', ''); // 同一天的第二、三份是「日期-2」「日期-3」
   const isTest = (hw) => hw.meta['種類'] === '程度測驗';
   function niceDate(date) {
     const [y, m, d] = date.split('-').map(Number);
     return new Intl.DateTimeFormat('zh-TW', { month: 'long', day: 'numeric', weekday: 'long' }).format(new Date(y, m - 1, d));
   }
+  const niceName = (name) => niceDate(name) + (partOf(name) > 1 ? `（第 ${partOf(name)} 份）` : '');
 
   // ---- 作業流程：複習 → 單字 → 動詞 → 新題目 → 口說 ----
   let lesson = null; // { path, date, text, hw, steps, index }
@@ -142,12 +143,8 @@
     return { path, date: dateOf(path).slice(0, 10), text, hw, steps, index: resumeIndex(hw, steps) };
   }
 
-  // 今天最新的一份：做完測驗當天，AI 會另外放「日期-2」
-  async function newestToday() {
-    const paths = await files.list('作業');
-    const path = homeworkPath(today());
-    return [path.replace('.md', '-2.md'), path].find((p) => paths.includes(p)) || null;
-  }
+  // 今天最新的一份：做完測驗當天，或使用者要求「再來一份」時，會有好幾份
+  const newestToday = async () => Review.newestHomework(await files.list('作業'), today());
 
   // 還沒有測驗結果時，不論哪一天開始的測驗都接著做
   async function findTest() {
@@ -517,23 +514,44 @@
       return h('section', { class: 'block next' }, h('h2', {}, '接下來'),
         h('p', {}, '試用版到這裡結束，不會批改造句。改用 Dropbox 登入後，會先做程度測驗，再由 AI 依你的程度出作業。'));
     }
-    return h('section', { class: 'block next' }, h('h2', {}, '接下來'), h('ol', {},
+    return [h('section', { class: 'block next' }, h('h2', {}, '接下來'), h('ol', {},
       stepItem('現在', '今天完成了，不用自己找 AI 批改。作答已存進 Dropbox，可以關掉網頁。'),
       lesson.first && h('li', {}, h('strong', {}, '還沒設定每日排程的話'),
         h('span', {}, '設定一次，以後每天早上 6 點就會自動批改和出題。設定過就不用再做。'),
         h('button', { class: 'text-btn', type: 'button', onclick: showSetup }, '設定每日出題')),
       stepItem('明天早上 6 點', 'AI 會自動批改造句，再依今天的表現出新作業。'),
-      stepItem('明天打開網站', '先看今天的批改，再開始新作業。')));
+      stepItem('明天打開網站', '先看今天的批改，再開始新作業。'))), oneMore()];
+  }
+
+  // 今天做完還想練：請 AI 先批改剛做完的，再出一份
+  function oneMore() {
+    const { path, date } = lesson;
+    if (date !== today()) return null;
+    if (partOf(dateOf(path)) >= Review.MAX_PER_DAY) {
+      return h('p', { class: 'hint' }, `今天已經有 ${Review.MAX_PER_DAY} 份，到這裡就好。剩下的留給明天，記得比較牢。`);
+    }
+    if (isWaiting(path)) return aiPanel('extra');
+    const invite = h('section', { class: 'block next' }, h('h2', {}, '還想再練嗎？'),
+      h('p', {}, `可以請 AI 再出一份，一天最多 ${Review.MAX_PER_DAY} 份。新單字會變多，之後幾天的複習也會增加。`),
+      h('div', { class: 'stack' }, h('button', { class: 'btn wide', type: 'button', onclick: () => invite.replaceWith(aiPanel('extra')) }, '再來一份')));
+    return invite;
   }
 
   // ---- 請 AI 現在批改或出題，並等作業出現 ----
   const WAITING = 'letsespanol:waiting';
   let runPrompt = '';
+  let extraPrompt = '';
+  // 記下是在等哪一份之後的作業，才不會做完新的一份又顯示還在等
+  function isWaiting(known) {
+    const [since, path] = (localStorage.getItem(WAITING) || '').split('|');
+    return path === (known || '') && Date.now() - Number(since) < 30 * 60000;
+  }
   let panel = null; // { el, check }
 
   function aiPanel(kind) {
     const el = h('section', { class: 'block next' });
     const known = lesson && lesson.path;
+    const prompt = kind === 'extra' ? extraPrompt : runPrompt;
     let busy = false;
 
     async function check(manual) {
@@ -545,7 +563,7 @@
         if (path && path !== known) {
           localStorage.removeItem(WAITING);
           await showToday();
-          toast('今天的作業好了。');
+          toast(kind === 'extra' ? '新的一份作業好了。' : '今天的作業好了。');
         } else if (manual) toast('還沒收到作業。AI 回覆完成後再按一次。');
       } catch (e) {
         console.error(e);
@@ -554,8 +572,8 @@
     }
 
     async function copyPrompt() {
-      if (await copy(runPrompt)) {
-        localStorage.setItem(WAITING, String(Date.now()));
+      if (await copy(prompt)) {
+        localStorage.setItem(WAITING, `${Date.now()}|${known || ''}`);
         draw();
         toast('已複製。現在貼到你的 AI。');
       } else {
@@ -565,16 +583,20 @@
     }
 
     function draw() {
-      const waiting = Date.now() - Number(localStorage.getItem(WAITING) || 0) < 30 * 60000;
+      const waiting = isWaiting(known);
       const button = (label, main, onclick) => h('button', { class: `btn wide${main ? ' main' : ''}`, type: 'button', onclick }, label);
-      const what = kind === 'test' ? '批改測驗，並出今天的第一份作業' : '出今天的作業';
+      const [title, what] = {
+        test: ['接下來：馬上請 AI 批改', '批改測驗，並出今天的第一份作業'],
+        daily: ['現在就請 AI 出題', '出今天的作業'],
+        extra: ['請 AI 再出一份', '批改剛做完的作業，再出一份新的'],
+      }[kind];
       el.replaceChildren(...(waiting ? [
         h('h2', {}, '正在等 AI 的作業'),
         h('p', { role: 'status' }, '把提示詞貼給 AI 並送出後，大約等 1 到 2 分鐘。這一頁會自動檢查，作業好了就會打開。你也可以先離開，晚點再回來。'),
         h('div', { class: 'stack' }, button('現在檢查', true, () => check(true)), button('再複製一次提示詞', false, copyPrompt)),
         h('p', { class: 'hint' }, '等超過 5 分鐘的話，回去看 AI 是不是在等你按「允許」，或回報了錯誤。'),
       ] : [
-        h('h2', {}, kind === 'test' ? '接下來：馬上請 AI 批改' : '現在就請 AI 出題'),
+        h('h2', {}, title),
         h('p', {}, `你的 AI 會${what}。需要能讀寫 Dropbox 的 AI，例如已連接 Dropbox 的 Claude。`),
         h('div', { class: 'stack' }, button('複製給 AI 的提示詞', true, copyPrompt)),
         h('ol', {},
@@ -583,7 +605,7 @@
           stepItem('3. 回到這一頁等', '大約 1 到 2 分鐘，作業好了會自動打開。')),
         kind === 'test' && h('p', { class: 'hint' }, '已經設定每日排程的話，也可以不做這一步，等下一個早上 6 點自動處理。'),
       ]).filter(Boolean),
-      h('details', {}, h('summary', {}, '看提示詞內容'), h('pre', { class: 'script', tabindex: '0' }, runPrompt)));
+      h('details', {}, h('summary', {}, '看提示詞內容'), h('pre', { class: 'script', tabindex: '0' }, prompt)));
     }
 
     draw();
@@ -650,6 +672,7 @@
   const OLD_RULES = [
     'eb632c1ddba9f25462446286f9bdeafbc84568b0d5633f929e8045d7810ea9b9',
     'dc4d2bf5bb596387e1d503edd4f3c500623e1146f9be8f773954ab5e97c9e934',
+    '89b78c310100449352a9f2917378185defab0ef0f137312ef383dc86863ff297',
   ];
   let rulesReady = null;
   async function sha256(text) {
@@ -659,9 +682,11 @@
 
   async function prepareRules() {
     if (rulesReady === files.id) return;
-    const [rules, settings, prompt, saved, savedSettings] = await Promise.all([
-      asset('rules.md'), asset('settings.md'), asset('run-now-prompt.txt'), files.read('出題規則.md'), files.read('設定.md')]);
+    const [rules, settings, prompt, extra, saved, savedSettings] = await Promise.all([
+      asset('rules.md'), asset('settings.md'), asset('run-now-prompt.txt'), asset('extra-prompt.txt'),
+      files.read('出題規則.md'), files.read('設定.md')]);
     runPrompt = prompt;
+    extraPrompt = extra;
     try {
       const old = saved && saved.replace(/\r\n/g, '\n');
       if (!old || (old !== rules && OLD_RULES.includes(await sha256(old)))) await files.write('出題規則.md', rules);
@@ -704,7 +729,7 @@
   });
 
   function feedbackCard(feedback, open) {
-    const title = feedback.test ? `測驗結果：你的程度是 ${feedback.level || '（見下方）'}` : `${niceDate(feedback.date)}的批改`;
+    const title = feedback.test ? `測驗結果：你的程度是 ${feedback.level || '（見下方）'}` : `${niceName(feedback.date)}的批改`;
     return h('details', { class: 'feedback-card', open }, h('summary', {}, title), renderNotes(feedback.text));
   }
 
@@ -956,7 +981,7 @@
       return [h('h1', { class: 'prompt zh' }, '做過的作業'),
         items.length ? h('ul', { class: 'rows block' }, items.map(({ date, hw }) => h('li', {},
           h('button', { class: 'row', type: 'button', onclick: () => showRecord(date) },
-            h('span', { class: 'grow' }, es(hw.title, 'div'), h('small', {}, niceDate(date))),
+            h('span', { class: 'grow' }, es(hw.title, 'div'), h('small', {}, niceName(date))),
             h('small', { class: 'side' }, hw.meta['狀態'] || '未開始')))))
           : h('p', { class: 'empty block' }, '還沒有作業。')];
     });
@@ -968,7 +993,7 @@
       const hw = Markdown.parseHomework(text || '');
       const answered = hw.questions.filter((q) => q.result);
       return [h('button', { class: 'text-btn', type: 'button', onclick: showHistory }, '回到紀錄'),
-      es(hw.title, 'h1', 'prompt'), h('p', { class: 'hint' }, `${niceDate(date)}，${hw.meta['主題'] || ''}`),
+      es(hw.title, 'h1', 'prompt'), h('p', { class: 'hint' }, `${niceName(date)}，${hw.meta['主題'] || ''}`),
       h('section', { class: 'block' }, h('h2', {}, '我的作答'),
         answered.length ? h('ul', { class: 'rows' }, answered.map((q) => h('li', {},
           h('div', { class: 'grow' }, h('div', { lang: q.type === '造句' ? undefined : 'es' }, q.prompt),

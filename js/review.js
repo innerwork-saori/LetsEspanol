@@ -17,6 +17,19 @@
     return dateString(new Date(y, m - 1, d + days));
   }
 
+  // 一天最多 3 份作業：日期.md、日期-2.md、日期-3.md
+  const MAX_PER_DAY = 3;
+  const homeworkPath = (name) => `作業/${name.slice(0, 4)}/${name.slice(5, 7)}/${name}.md`;
+  const partOf = (name) => Number(name.slice(11)) || 1;
+
+  function newestHomework(paths, date) {
+    for (let part = MAX_PER_DAY; part > 0; part--) {
+      const path = homeworkPath(part > 1 ? `${date}-${part}` : date);
+      if (paths.includes(path)) return path;
+    }
+    return null;
+  }
+
   function nextInterval(current, outcome) {
     if (outcome === 'wrong') return 1;
     if (outcome === 'accent' || outcome === 'new') return Math.max(1, current);
@@ -101,7 +114,7 @@
   // 沒有「下次複習」的卡（例如在 Obsidian 手動新增的）視為該複習了
   const isDue = (meta, today) => !meta['下次複習'] || meta['下次複習'] <= today;
 
-  const api = { dateString, addDays, nextInterval, cardPath, summarize, updateCard, indexRow, updateIndex, isDue };
+  const api = { dateString, addDays, MAX_PER_DAY, homeworkPath, partOf, newestHomework, nextInterval, cardPath, summarize, updateCard, indexRow, updateIndex, isDue };
   if (node) module.exports = api;
   else root.Review = api;
 })(typeof window !== 'undefined' ? window : globalThis);

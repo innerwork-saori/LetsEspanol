@@ -74,6 +74,14 @@ test('間隔複習', () => {
   assert.ok(R.isDue({}, TODAY));
 });
 
+test('同一天多份作業：取最新的一份，不受其他日期影響', () => {
+  const paths = ['2026-12-30-3', '2026-12-31', '2026-12-31-2'].map(R.homeworkPath);
+  assert.equal(R.newestHomework(paths, TODAY), '作業/2026/12/2026-12-31-2.md');
+  assert.equal(R.newestHomework([...paths, R.homeworkPath('2026-12-31-3')], TODAY), '作業/2026/12/2026-12-31-3.md');
+  assert.equal(R.newestHomework(paths, '2027-01-01'), null);
+  assert.deepEqual(['2026-12-31', '2026-12-31-2', '2026-12-31-3'].map(R.partOf), [1, 2, 3]);
+});
+
 test('作業結果更新卡片：取最差結果、重複套用不重複計算、保留自己的筆記', () => {
   let t = raw;
   const answer = (id, r) => { t = M.setField(t, '題目', id, '結果', r); };
