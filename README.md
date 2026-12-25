@@ -1,4 +1,4 @@
-# LetsEspanol
+# LetsEspañol
 
 每天 15 分鐘上下的西班牙文練習，題目依照你的程度產生，用的是西班牙本土說法。
 
@@ -10,6 +10,8 @@
 - **資料都是你的**：作業、單字卡和紀錄是 Markdown 檔，存在你自己的 Dropbox，也能用 Obsidian 打開
 
 網站是純 HTML 和 JavaScript，沒有伺服器，也不用安裝套件。介面和解說是繁體中文。
+
+品牌名稱是 LetsEspañol。網址、Dropbox 資料夾和 GitHub 專案為了相容，使用沒有 ñ 的 `LetsEspanol`。
 
 ## 開始使用
 

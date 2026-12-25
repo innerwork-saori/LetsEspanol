@@ -1069,7 +1069,7 @@
     }, '用 Dropbox 登入');
     show([
       street('tall'),
-      h('header', { class: 'title' }, es('LetsEspanol', 'h1'), h('p', {}, '每天 15 分鐘，跟西班牙人聊起來')),
+      h('header', { class: 'title' }, es('LetsEspañol', 'h1'), h('p', {}, '每天 15 分鐘，跟西班牙人聊起來')),
       message && h('p', { class: 'verdict accent', role: 'alert' }, message),
       h('p', { class: 'lead' }, '作業和學習紀錄都存在你的 Dropbox。這個網站只能讀寫自己的專用資料夾，看不到你的其他檔案。'),
       h('section', { class: 'block next' }, h('h2', {}, '開始前，先準備好'), h('ol', {},
