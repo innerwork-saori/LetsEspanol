@@ -18,7 +18,7 @@
 }
 
 *, *::before, *::after { box-sizing: border-box; }
-html { color-scheme: light; -webkit-text-size-adjust: 100%; }
+html { color-scheme: light; scroll-padding-bottom: 6.5rem; -webkit-text-size-adjust: 100%; }
 body { margin: 0; overflow-x: clip; background: var(--wall); color: var(--ink); font: 1rem/1.65 var(--zh); }
 h1, h2, h3, p, ul, dl, dd { margin: 0; padding: 0; }
 [lang="es"] { font-family: var(--es), var(--zh); }
@@ -129,6 +129,15 @@ summary { cursor: pointer; padding: .5rem 0; }
 .forms input { display: block; width: 100%; min-height: 2.75rem; padding: .25rem .6rem; border: 2px solid var(--sea); border-radius: 6px; background: #fff; }
 .forms .is-right { background: var(--good-bg); }
 .forms .is-wrong { background: var(--bad-bg); }
+
+/* 閱讀 */
+.passage { margin-top: 1rem; padding: .25rem 1.125rem; background: var(--glaze); border-radius: 6px; }
+.passage > div { display: flex; align-items: flex-start; gap: .9rem; padding: 1rem 0; }
+.passage > div + div { border-top: 1px solid #dfe8de; }
+.passage p { flex: 1; font-size: 1.25rem; line-height: 1.55; }
+.reread { margin: .25rem 0 1rem; }
+.reread .passage { margin-top: .25rem; }
+details .note { margin-top: .5rem; }
 
 /* 題目 */
 .task { color: var(--muted); font-weight: 600; }

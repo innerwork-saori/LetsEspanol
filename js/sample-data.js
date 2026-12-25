@@ -75,6 +75,12 @@
 - 簡單過去式: fui / fuiste / fue / fuimos / fuisteis / fueron
 - 過去未完成式: iba / ibas / iba / íbamos / ibais / iban
 
+## 閱讀
+
+### Un mensaje de Lucía
+- 內文: ¡Hola, chicos! Esta tarde he pasado por el bar nuevo de la esquina y me ha encantado. Tiene una terraza pequeña, pero muy tranquila, y el camarero es majísimo. He pedido una caña y una tapa de tortilla, y la cuenta ha sido de solo cuatro euros. | ¿Os apetece ir el viernes? Podemos quedar a las nueve y compartir una ración de calamares. Pablo llega un poco más tarde, porque sale del trabajo a las nueve y media. ¿Quién se apunta?
+- 翻譯: 嗨，大家！今天下午我去了街角新開的酒吧，超喜歡。露天座位區不大，但很安靜，服務生人超好。我點了一小杯啤酒和一份烘蛋小菜，帳單才四歐元。 | 你們星期五想去嗎？我們可以約九點，一起分一大盤炸魷魚。Pablo 會晚一點到，因為他九點半才下班。誰要來？
+
 ## 題目
 
 ### 1
@@ -186,6 +192,30 @@
 - 來源: pedir
 - 題目: 你和朋友坐在露天座位，用 pedir 寫一句你們要點什麼。
 - 答案: Vamos a pedir una ración de calamares y dos cañas.
+
+### 13
+- 類型: 選擇
+- 區塊: 閱讀
+- 題目: ¿Para qué escribe Lucía?
+- 選項: Para invitar a sus amigos a un bar / Para quejarse de un camarero / Para contar que tiene un trabajo nuevo
+- 答案: Para invitar a sus amigos a un bar
+- 解說: 關鍵是「¿Os apetece ir el viernes?」，apetecer 用來問對方想不想。
+
+### 14
+- 類型: 選擇
+- 區塊: 閱讀
+- 題目: ¿Qué le ha parecido el bar a Lucía?
+- 選項: Tranquilo y barato / Bonito, pero caro / Grande y con mucho ruido
+- 答案: Tranquilo y barato
+- 解說: 短文說露天座位很安靜（muy tranquila），而且「solo cuatro euros」表示她覺得便宜。
+
+### 15
+- 類型: 選擇
+- 區塊: 閱讀
+- 題目: ¿Por qué no llega Pablo a las nueve?
+- 選項: Porque todavía está trabajando / Porque vive lejos del bar / Porque ha quedado con otra persona
+- 答案: Porque todavía está trabajando
+- 解說: 他九點半才下班（sale del trabajo a las nueve y media）。
 
 ## 口說提示詞
 

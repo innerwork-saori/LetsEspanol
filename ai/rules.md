@@ -96,7 +96,7 @@ A1 5/5，A2 4/5，B1 1/5。
 
 ## 每日作業
 
-作答時間約 10 到 15 分鐘。
+整份約 15 分鐘：複習 3 分鐘、新內容 4 分鐘、閱讀 3 分鐘，其餘是跟讀和口說。跟讀由網站用今天的例句產生，不用出題。
 
 ### 挑選複習題
 
@@ -126,13 +126,27 @@ A1 5/5，A2 4/5，B1 1/5。
 ### 題目安排
 
 - 複習題：每個到期項目 1 題，`區塊: 複習`。換新的句子，不要重複之前的題目。
-- 新內容：5 到 7 題，`區塊: 新內容`，其中造句 1 到 2 題，放在最後。
-- `來源` 只能填今天的新單字、新動詞，或已經有卡片的名稱，文字要跟檔名完全相同（不含 `.md`）。
+- 新內容：4 到 5 題，`區塊: 新內容`，其中造句 1 題，放在新內容的最後。
+- 閱讀：3 題，`區塊: 閱讀`，排在所有題目的最後（見「閱讀短文」）。
+- 閱讀題不寫 `來源`，其他題都要寫。`來源` 只能填今天的新單字、新動詞，或已經有卡片的名稱，文字要跟檔名完全相同（不含 `.md`）。
 - 造句題要給具體情境，讓人知道要說什麼。
 - 句子要像西班牙人真的會說的話。用 vosotros，用當地的詞（móvil、coche、vale、ordenador、zumo），今天發生的事用現在完成式。
 - 句子裡除了要考的字，其他用字不超過目前程度。
 - 一題只考一件事。填空和動詞變化要讓人能從句子和提示推出唯一答案；其他合理的答案也要列進 `答案`。
 - 選擇題的錯誤選項要合理，但放進句子裡確實不對。
+
+### 閱讀短文
+
+每份作業一篇，寫在 `## 閱讀`，讓學生練習讀懂一整段文字。
+
+- 體裁跟著今天的情境，像生活裡真的會讀到的東西：朋友的訊息、鄰居的公告、店家的說明、評論、短信件、簡短的對話或故事。避開最近幾份用過的體裁。
+- 長度依程度：A1、A1+ 約 40 到 60 字，A2、A2+ 約 60 到 90 字，B1 以上約 90 到 130 字（西班牙文字數）。分成 1 到 3 段。
+- 自己寫，不要抄現成的文章。今天的新單字用到 2 到 3 個，今天的動詞用到 1 次。其他生字最多 3 個，而且要能從上下文猜出來。
+- 內容要完整自然，不要為了出題硬塞資訊。
+- 3 題都是 `選擇`，題目和選項用西班牙文，用字比短文簡單。1 題問大意或目的，1 題問細節，1 題要從短文推論。
+- 只看短文就能答，不看短文猜不出來。正確選項換個說法，不要照抄原句；錯誤選項跟短文有關，但明確不符。
+- 三個選項長度相近。網站會自動打亂順序。
+- `解說` 用中文指出依據是短文的哪一句。
 
 ## 作業檔的格式
 
@@ -178,6 +192,12 @@ A1 5/5，A2 4/5，B1 1/5。
 - 簡單過去式: hablé / hablaste / habló / hablamos / hablasteis / hablaron
 - 過去未完成式: hablaba / hablabas / hablaba / hablábamos / hablabais / hablaban
 
+## 閱讀
+
+### Un mensaje de Lucía
+- 內文: ¡Hola, chicos! Esta tarde he pasado por el bar nuevo de la esquina y me ha encantado. Tiene una terraza pequeña, pero muy tranquila, y el camarero es majísimo. He pedido una caña y una tapa de tortilla, y la cuenta ha sido de solo cuatro euros. | ¿Os apetece ir el viernes? Podemos quedar a las nueve y compartir una ración de calamares. Pablo llega un poco más tarde, porque sale del trabajo a las nueve y media. ¿Quién se apunta?
+- 翻譯: 嗨，大家！今天下午我去了街角新開的酒吧，超喜歡。露天座位區不大，但很安靜，服務生人超好。我點了一小杯啤酒和一份烘蛋小菜，帳單才四歐元。 | 你們星期五想去嗎？我們可以約九點，一起分一大盤炸魷魚。Pablo 會晚一點到，因為他九點半才下班。誰要來？
+
 ## 題目
 
 ### 1
@@ -213,6 +233,30 @@ A1 5/5，A2 4/5，B1 1/5。
 - 題目: 你和朋友坐在露天座位，用 pedir 寫一句你們要點什麼。
 - 答案: Vamos a pedir una ración de calamares y dos cañas.
 
+### 5
+- 類型: 選擇
+- 區塊: 閱讀
+- 題目: ¿Para qué escribe Lucía?
+- 選項: Para invitar a sus amigos a un bar / Para quejarse de un camarero / Para contar que tiene un trabajo nuevo
+- 答案: Para invitar a sus amigos a un bar
+- 解說: 關鍵是「¿Os apetece ir el viernes?」，apetecer 用來問對方想不想。
+
+### 6
+- 類型: 選擇
+- 區塊: 閱讀
+- 題目: ¿Qué le ha parecido el bar a Lucía?
+- 選項: Tranquilo y barato / Bonito, pero caro / Grande y con mucho ruido
+- 答案: Tranquilo y barato
+- 解說: 短文說露天座位很安靜（muy tranquila），而且「solo cuatro euros」表示她覺得便宜。
+
+### 7
+- 類型: 選擇
+- 區塊: 閱讀
+- 題目: ¿Por qué no llega Pablo a las nueve?
+- 選項: Porque todavía está trabajando / Porque vive lejos del bar / Porque ha quedado con otra persona
+- 答案: Porque todavía está trabajando
+- 解說: 他九點半才下班（sale del trabajo a las nueve y media）。
+
 ## 口說提示詞
 
 （一個 text 程式碼區塊，內容見下方）
@@ -221,7 +265,8 @@ A1 5/5，A2 4/5，B1 1/5。
 欄位的規定：
 
 - `類型` 只有四種：選擇、填空、動詞變化、造句。
-- 填空、選擇和動詞變化的 `題目` 必須有一個空格，寫成三個底線 `___`，而且只能有一個。
+- 填空、選擇和動詞變化的 `題目` 必須有一個空格，寫成三個底線 `___`，而且只能有一個。閱讀題例外：直接寫問句，不放空格。
+- `## 閱讀` 只有一個 `### 標題`（西班牙文），下面是 `內文` 和 `翻譯`（繁體中文）。各寫在同一行，段落用 ` | ` 隔開，兩者段數相同。
 - `選項` 用「空格、斜線、空格」隔開，3 到 4 個，要包含答案。
 - 多個可接受的答案用 ` | ` 隔開，第一個是標準答案。造句放一句參考說法。
 - 動詞變化表固定 6 格，依序是 yo、tú、él、nosotros、vosotros、ellos。命令式沒有 yo，第一格寫 `—`。反身動詞要連代名詞一起寫，例如 `me levanto`。
@@ -252,6 +297,7 @@ A1 5/5，A2 4/5，B1 1/5。
 - [ ] 屬性有日期、種類、主題、程度、狀態，狀態是「未開始」
 - [ ] 題號從 1 開始，不重複
 - [ ] 每題都有類型、區塊、題目、答案
+- [ ] 閱讀有一篇短文、完整翻譯和 3 題選擇題，每題只有一個選項符合短文
 - [ ] 每個空格題剛好一個 `___`，把答案放進去後文法正確、讀起來自然
 - [ ] 選擇題的答案在選項裡
 - [ ] 動詞變化題有時態，提示有人稱和原形

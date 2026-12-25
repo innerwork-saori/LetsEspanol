@@ -97,6 +97,12 @@
   const splitList = (v) => (v || '').split(/\s+\/\s+/).map((x) => x.trim()).filter(Boolean);
   const splitAnswers = (v) => (v || '').split('|').map((x) => x.trim()).filter(Boolean);
 
+  // 閱讀短文：段落用 | 隔開，沒有內文就是 null
+  function parseReading(item) {
+    const paragraphs = item ? splitAnswers(item.fields['內文']) : [];
+    return paragraphs.length ? { title: item.name, paragraphs, translation: splitAnswers(item.fields['翻譯']) } : null;
+  }
+
   function parseHomework(text) {
     const doc = scan(text);
     const items = (name) => (findSection(doc, name) || { items: [] }).items;
@@ -126,6 +132,7 @@
         note: q.fields['解說'] || '',
         mine: q.fields['我的答案'] || '', result: q.fields['結果'] || '',
       })),
+      reading: parseReading(items('閱讀')[0]),
       speaking: stripFence(sectionBody(doc, '口說提示詞')),
       speakingNotes: stripQuote(sectionBody(doc, '口說錯誤整理')),
     };

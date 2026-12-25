@@ -56,9 +56,9 @@
 
   const say = (text, rate) => speak(text, () => toast('無法播放。請確認這台裝置有西班牙語音。'), rate);
 
-  function playButton(text) {
+  function playButton(text, label = `播放：${text}`) {
     return h('button', {
-      class: 'play', type: 'button', 'aria-label': `播放：${text}`,
+      class: 'play', type: 'button', 'aria-label': label,
       onclick: () => say(text),
     }, svg('0 0 24 24', '<path d="M4 9v6h4l5 4V5L8 9z" fill="currentColor"/><path d="M16 8.5a5 5 0 0 1 0 7M18.5 6a8.5 8.5 0 0 1 0 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>'));
   }
@@ -108,24 +108,27 @@
   }
   const niceName = (name) => niceDate(name) + (partOf(name) > 1 ? `（第 ${partOf(name)} 份）` : '');
 
-  // ---- 作業流程：複習 → 單字 → 動詞 → 新題目 → 跟讀 → 口說 ----
+  // ---- 作業流程：複習 → 單字 → 動詞 → 新題目 → 閱讀 → 跟讀 → 口說 ----
   let lesson = null; // { path, date, text, hw, steps, index }
 
   function buildSteps(hw) {
     const lines = Markdown.shadowLines(hw);
-    const ask = (review) => hw.questions.filter((q) => (q.block === '複習') === review)
+    const blockOf = (q) => (['複習', '閱讀'].includes(q.block) ? q.block : '新內容');
+    const ask = (block) => hw.questions.filter((q) => blockOf(q) === block)
       .map((q) => ({ kind: 'question', id: q.id }));
     return [
-      ...ask(true),
+      ...ask('複習'),
       ...hw.words.map((word) => ({ kind: 'word', word })),
       ...hw.verbs.map((verb) => ({ kind: 'verb', verb })),
-      ...ask(false),
+      ...ask('新內容'),
+      ...(hw.reading ? [{ kind: 'reading' }] : []),
+      ...ask('閱讀'),
       ...(lines.length ? [{ kind: 'shadow', lines }] : []),
       ...(hw.speaking ? [{ kind: 'speaking' }] : []),
     ];
   }
 
-  // 接續上次進度：回到第一題還沒答的；題目前面有單字或動詞卡就從卡片開始
+  // 接續上次進度：回到第一題還沒答的；題目前面有單字、動詞卡或短文就從那裡開始
   function resumeIndex(hw, steps) {
     if (hw.meta['狀態'] === '完成') return steps.length;
     const done = new Set(hw.questions.filter((q) => q.result).map((q) => q.id));
@@ -135,7 +138,7 @@
       const last = steps.map((s) => s.kind).lastIndexOf('question');
       return done.size ? last + 1 : 0;
     }
-    while (i > 0 && ['word', 'verb'].includes(steps[i - 1].kind)) i -= 1;
+    while (i > 0 && ['word', 'verb', 'reading'].includes(steps[i - 1].kind)) i -= 1;
     return i;
   }
 
@@ -256,7 +259,7 @@
   function showStep() {
     const step = lesson.steps[lesson.index];
     if (!step) return finish();
-    const screens = { word: wordScreen, verb: verbScreen, question: questionScreen, shadow: shadowScreen, speaking: speakingScreen };
+    const screens = { word: wordScreen, verb: verbScreen, reading: readingScreen, question: questionScreen, shadow: shadowScreen, speaking: speakingScreen };
     return screens[step.kind](step);
   }
 
@@ -302,6 +305,26 @@
     ], dock(nextButton('開始練習')));
   }
 
+  // ---- 閱讀：先讀短文，答題時可以打開回去看，全部答完才給翻譯 ----
+  const passage = (reading) => h('div', { class: 'passage' }, reading.paragraphs.map((p, i) =>
+    h('div', {}, es(p, 'p'), playButton(p, `播放第 ${i + 1} 段`))));
+  const translation = (reading) => reading.translation.length > 0 && h('details', {}, h('summary', {}, '看短文翻譯'),
+    reading.translation.map((p) => h('p', { class: 'note' }, p)));
+
+  function readingScreen() {
+    const { hw } = lesson;
+    const count = hw.questions.filter((q) => q.block === '閱讀').length;
+    show([lessonTop(),
+      h('p', { class: 'task' }, '閱讀短文'),
+      es(hw.reading.title, 'h1', 'prompt'),
+      h('p', { class: 'hint' }, `先讀一遍，抓大意就好，不用每個字都懂。${count ? `接著有 ${count} 題，答題時可以回來看。` : ''}`),
+      passage(hw.reading),
+    ], dock(nextButton(count ? '讀完了，開始答題' : '讀完了')));
+  }
+
+  // 完整的句子：填空題把答案放進空格，閱讀題是問句加答案
+  const solved = (q) => (/_{3,}/.test(q.prompt) ? q.prompt.replace(/_{3,}/, q.answers[0]) : `${q.prompt} ${q.answers[0]}`);
+
   // 把 ___ 換成底線或答案
   function promptNodes(prompt, fill) {
     const parts = prompt.split(/_{3,}/);
@@ -311,6 +334,7 @@
   function questionScreen(step) {
     const q = lesson.hw.questions.find((x) => x.id === step.id);
     const writing = q.type === '造句';
+    const reading = q.block === '閱讀' && lesson.hw.reading;
     const prompt = h('h1', { class: `prompt${writing ? ' zh' : ''}`, lang: writing ? undefined : 'es', tabindex: '-1' }, promptNodes(q.prompt));
     const verdict = h('div', { 'aria-live': 'polite' });
     let getAnswer;
@@ -365,21 +389,23 @@
       commit(lesson, Markdown.setMeta(text, '狀態', '進行中'));
       lock();
       if (!writing) prompt.replaceChildren(...promptNodes(q.prompt, q.answers[0]));
-      verdict.replaceChildren(verdictBox(q, answer, result));
+      const readAll = reading && lesson.hw.questions.every((x) => x.block !== '閱讀' || x.result);
+      verdict.replaceChildren(verdictBox(q, answer, result), (readAll && translation(reading)) || '');
       const go = nextButton('下一步');
       document.querySelector('.dock > div').replaceChildren(go);
       go.focus({ preventScroll: true });
       verdict.scrollIntoView({ block: 'nearest' });
     }
 
-    show([lessonTop(), h('p', { class: 'task' }, TASKS[q.type] || '作答'), prompt,
+    show([lessonTop(), h('p', { class: 'task' }, reading ? '根據短文，選出正確的答案' : TASKS[q.type] || '作答'),
+      reading && h('details', { class: 'reread' }, h('summary', {}, '回去看短文'), passage(reading)), prompt,
       q.hint && h('p', { class: 'hint' }, `提示：${q.hint}`), control, verdict], dock(skip, check));
     focusTarget.focus({ preventScroll: true });
   }
 
   function verdictBox(q, answer, result) {
     const model = q.answers[0] || '';
-    const full = q.type === '造句' ? model : q.prompt.replace(/_{3,}/, model);
+    const full = q.type === '造句' ? model : solved(q);
     let kind = 'wrong';
     let title = answer ? '答錯了' : `答案是 ${model}`;
     if (result === RESULT.right) { kind = 'right'; title = '答對了'; }
@@ -710,7 +736,7 @@
     const missed = hw.questions.filter((q) => q.type !== '造句' && [RESULT.wrong, RESULT.accent].includes(q.result));
     return missed.length > 0 && h('section', { class: 'block' }, h('h2', {}, '這幾題再看一眼'),
       h('ul', { class: 'rows' }, missed.map((q) => {
-        const full = q.prompt.replace(/_{3,}/, q.answers[0]);
+        const full = solved(q);
         return h('li', {}, h('div', { class: 'grow' }, es(full, 'div'), h('small', {}, `你寫的：${q.mine}`)), playButton(full));
       })));
   }
@@ -756,6 +782,7 @@
     'dc4d2bf5bb596387e1d503edd4f3c500623e1146f9be8f773954ab5e97c9e934',
     '89b78c310100449352a9f2917378185defab0ef0f137312ef383dc86863ff297',
     '0de14f33d2a89c82a55bcf437c8d7af456c858c7fa0ed961c133a2fda7f38b68',
+    '2aae5a376b2ed6e79968eb6504876da40ec26e8bd9a9aa72acabe3b578cb79d3',
   ];
   let rulesReady = null;
   async function sha256(text) {
@@ -823,15 +850,16 @@
       const { hw, steps, index } = lesson;
       const finished = index >= steps.length;
       const review = hw.questions.filter((q) => q.block === '複習').length;
+      const reading = hw.questions.filter((q) => q.block === '閱讀').length;
       const intro = Markdown.scan(lesson.text);
       const lead = intro.lines.slice(intro.metaEnd + 1, intro.sections[0] ? intro.sections[0].start : undefined)
         .filter((l) => l.trim() && !l.startsWith('# ')).join(' ');
       const label = finished ? (test ? '看測驗結果' : '看今天的結果') : `${index > 0 ? '繼續' : '開始'}${test ? '程度測驗' : '作業'}`;
       const waitingForAi = test && finished;
-      const contents = [[review, '題複習'], [hw.words.length, '個新單字'], [hw.verbs.length, '個動詞'], [hw.questions.length - review, '題練習']]
+      const contents = [[review, '題複習'], [hw.words.length, '個新單字'], [hw.verbs.length, '個動詞'], [hw.questions.length - review - reading, '題練習']]
         .filter(([n]) => n).map(([n, unit]) => `${n} ${unit}`).join('、');
       const shadow = Markdown.shadowLines(hw).length;
-      const ending = [shadow && `跟讀 ${shadow} 句`, hw.speaking && '開口聊一段'].filter(Boolean).join('、');
+      const ending = [hw.reading && `讀一篇短文${reading ? `（${reading} 題）` : ''}`, shadow && `跟讀 ${shadow} 句`, hw.speaking && '開口聊一段'].filter(Boolean).join('、');
       parts.push(
         h('header', { class: 'title' }, es(hw.title, 'h1'), h('p', {}, hw.meta['主題'])),
         h('p', { class: 'lead' }, !test ? lead : finished ? '測驗做完了，接著請 AI 批改。' : '開始之前，先用 15 題找出你的程度。'),
@@ -1218,6 +1246,9 @@
           h('small', { class: `side ${q.result === RESULT.wrong ? 'wrong-text' : q.result === RESULT.pending ? '' : 'right-text'}` },
             q.result === RESULT.pending && feedback ? '已批改' : q.result))))
           : h('p', { class: 'empty' }, '這份作業還沒作答。')),
+      // 還沒答完就不給翻譯
+      hw.reading && h('section', { class: 'block' }, h('h2', {}, '閱讀'), es(hw.reading.title, 'p'), passage(hw.reading),
+        hw.questions.every((q) => q.block !== '閱讀' || q.result) && translation(hw.reading)),
       lines.length > 0 && h('section', { class: 'block' }, h('h2', {}, '跟讀'),
         h('div', { class: 'stack' }, h('button', { class: 'btn wide', type: 'button', onclick: practice }, `跟讀這份作業的 ${lines.length} 句`))),
       hw.speakingNotes && h('section', { class: 'block' }, h('h2', {}, '口說錯誤整理'), h('pre', { class: 'script' }, hw.speakingNotes)),

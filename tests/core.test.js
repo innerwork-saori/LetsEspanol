@@ -13,7 +13,7 @@ test('範例作業解析完整', () => {
   const hw = M.parseHomework(raw);
   assert.equal(hw.words.length, 5);
   assert.equal(hw.verbs[0].tenses[0].forms.length, 6);
-  assert.equal(hw.questions.length, 12);
+  assert.equal(hw.questions.length, 15);
   assert.match(hw.speaking, /^請跟我用西班牙文/);
   assert.ok(!hw.speaking.includes('```'));
   assert.ok(![...files.keys(), ...files.values()].some((t) => t.includes('{{')));
@@ -38,6 +38,15 @@ test('跟讀句子：動詞和單字的例句，去掉重複和空白，最多 6
   assert.deepEqual(M.shadowLines(M.parseHomework(placement)), []);
 });
 
+test('閱讀：段落和翻譯分段，舊作業沒有短文，答題不影響複習卡片', () => {
+  const hw = M.parseHomework(raw);
+  assert.equal(hw.reading.title, 'Un mensaje de Lucía');
+  assert.deepEqual([hw.reading.paragraphs.length, hw.reading.translation.length], [2, 2]);
+  assert.equal(M.parseHomework(files.get('作業/2026/12/2026-12-30.md')).reading, null);
+  const names = (text) => R.summarize(M.parseHomework(text)).map((c) => c.name);
+  assert.deepEqual(names(M.setField(raw, '題目', '13', '結果', G.RESULT.wrong)), names(raw));
+});
+
 test('重音規則', () => {
   const fill = { type: '填空', answers: ['ración'] };
   const verb = { type: '動詞變化', answers: ['hablé'] };
@@ -56,7 +65,7 @@ test('寫入答案只改那一題，其他行不變', () => {
   t = M.setField(t, '題目', '3', '結果', '錯');
   const added = t.split('\n').filter((l) => !raw.split('\n').includes(l));
   assert.deepEqual(added, ['- 我的答案: hablé ## 壞標題', '- 結果: 錯']);
-  assert.equal(M.parseHomework(t).questions.length, 12);
+  assert.equal(M.parseHomework(t).questions.length, 15);
 });
 
 test('貼回的內容有標題或程式碼框也不會破壞結構', () => {
@@ -65,7 +74,7 @@ test('貼回的內容有標題或程式碼框也不會破壞結構', () => {
   t = M.setQuotedSection(t, '口說錯誤整理', note);
   const hw = M.parseHomework(t);
   assert.equal(hw.speakingNotes, note);
-  assert.equal(hw.questions.length, 12);
+  assert.equal(hw.questions.length, 15);
 });
 
 test('特殊字元的屬性值可以存回再讀出', () => {
@@ -161,5 +170,8 @@ test('出題規則裡的範例、程度測驗和試用作業都符合格式', ()
   assert.deepEqual(M.parseHomework(raw).verbs.map((v) => v.tenses.length), [1]);
   assert.match(check(raw.replace('voy / vas', 'voy')).join(), /變化表「ir」：不是 6 格/);
   assert.match(check(raw.replace('過去未完成式: iba', '不完全過去式: iba')).join(), /不認得的時態/);
+  assert.match(check(raw.replace(/- 翻譯: .*/, '- 翻譯: 一段')).join(), /段數不同/);
+  assert.match(check(raw.replace('¿Para qué escribe Lucía?', 'Lucía ___')).join(), /閱讀題不放空格/);
+  assert.match(check(raw.replace(/## 閱讀[\s\S]*?(?=## 題目)/, '').replace('種類: 範例', '種類: 每日')).join(), /沒有閱讀短文.*沒有短文/);
   assert.ok(check(raw.replace('答案: Vale', '答案: Hola')).length);
 });
