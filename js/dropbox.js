@@ -32,6 +32,7 @@
     let auth = JSON.parse(storage.getItem(AUTH) || 'null'); // { refresh, access, expires }
     let refreshing = null;
     let base = '';
+    let schedule = '';
     const revs = new Map(); // 讀到的版本；寫入時版本不符就拒絕，不會蓋掉別處的修改
     const cache = new Map(); // `${path}@${rev}` → 內容
 
@@ -188,9 +189,26 @@
       return file.text;
     }
 
+    // letsespanol.json：選定的資料夾，和使用者設定排程了沒
+    async function readConfig() {
+      const file = await download(CONFIG);
+      let data = null;
+      try { data = file && JSON.parse(file.text); } catch (e) { /* 內容壞掉就當成沒選過 */ }
+      return { data: data && typeof data === 'object' ? data : {}, rev: file && file.rev };
+    }
+
+    async function saveConfig(changes) {
+      const { data, rev } = await readConfig();
+      const saved = { ...data, ...changes };
+      await upload(CONFIG, JSON.stringify(saved, null, 2), rev);
+      schedule = saved.schedule || '';
+    }
+
     return {
       get id() { return `dropbox${base}`; },
       get folder() { return base; },
+      get schedule() { return schedule; }, // on：設定好了；off：不用自動出題；空字串：還沒決定
+      setSchedule: (value) => saveConfig({ schedule: value }),
       signedIn: () => !!auth,
       login,
       finishLogin,
@@ -199,15 +217,16 @@
         try { await rpc('auth/token/revoke', null); } catch (e) { /* 連不上也要能在這台裝置登出 */ }
         saveAuth(null);
         base = '';
+        schedule = '';
         revs.clear();
         cache.clear();
       },
 
       // 讀回之前選的資料夾；沒選過或已被刪除時回傳 false
       async loadFolder() {
-        const config = await download(CONFIG);
-        let folder;
-        try { folder = config && JSON.parse(config.text).folder; } catch (e) { return false; }
+        const { data } = await readConfig();
+        const { folder } = data;
+        schedule = data.schedule || '';
         if (typeof folder !== 'string') return false;
         if (folder) {
           try {
@@ -223,8 +242,7 @@
 
       async chooseFolder(folder) {
         for (const name of FOLDERS) await makeFolder(`${folder}/${name}`);
-        const before = await download(CONFIG);
-        await upload(CONFIG, JSON.stringify({ folder }, null, 2), before && before.rev);
+        await saveConfig({ folder });
         base = folder;
         revs.clear();
         cache.clear();

@@ -83,3 +83,23 @@ test('合併兩台裝置的作答：互相補上，不覆蓋已有答案', () =>
   assert.equal(hw.speakingNotes, 'nota');
   assert.equal(M.mergeAnswers(remote, remote), remote);
 });
+
+test('排程狀態存在 letsespanol.json，和資料夾互不覆蓋', async () => {
+  let saved = null;
+  const handler = (url, o) => {
+    if (url.includes('files/download')) return saved ? reply(200, saved, { 'Dropbox-API-Result': '{"rev":"r"}' }) : reply(409, { error_summary: 'path/not_found/..' });
+    if (url.includes('files/upload')) { saved = o.body; return reply(200, { rev: 'r' }); }
+    return reply(200, { '.tag': 'folder' });
+  };
+  const { box } = setup(handler);
+  assert.equal(await box.loadFolder(), false);
+  await box.chooseFolder('/a');
+  assert.equal(box.schedule, '');
+  await box.setSchedule('on');
+  await box.chooseFolder('/b');
+  assert.deepEqual(JSON.parse(saved), { folder: '/b', schedule: 'on' });
+  const other = setup(handler).box;
+  assert.equal(await other.loadFolder(), true);
+  assert.equal(other.folder, '/b');
+  assert.equal(other.schedule, 'on');
+});

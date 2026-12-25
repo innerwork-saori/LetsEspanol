@@ -545,15 +545,47 @@
   // ---- 告訴使用者現在在哪、接下來做什麼 ----
   const stepItem = (title, text, props) => h('li', props, h('strong', {}, title), h('span', {}, text));
 
-  // 第一次使用的三個步驟
+  // Claude 要另外連接 Dropbox，和登入網站是兩件事，第一次使用的人常漏掉
+  function connectGuide() {
+    return h('details', { class: 'connect' }, h('summary', {}, '怎麼讓 Claude 連接 Dropbox？'),
+      h('ol', {},
+        stepItem('1. 打開連接器設定', '在 Claude 選「自訂（Customize）」，再選「連接器（Connectors）」。'),
+        stepItem('2. 加入 Dropbox', '按新增，搜尋 Dropbox 並連接。'),
+        stepItem('3. 登入並允許', '要用和這個網站相同的 Dropbox 帳號，不然 Claude 會找不到作業。'),
+        stepItem('4. 試一下', '在 Claude 輸入「列出我 Dropbox 最上層的資料夾」。看得到資料夾就成功了。')),
+      h('p', { class: 'hint' }, '選單位置可能隨版本不同，請看 ',
+        h('a', { href: 'https://help.dropbox.com/integrations/connect-dropbox-to-claude', target: '_blank', rel: 'noopener' }, 'Dropbox 的官方說明'),
+        '。Claude 的連接器可能看得到你整個 Dropbox，授權前請留意。'));
+  }
+
+  // 網站查不到 Claude 有沒有排程，所以由使用者回報，記在 letsespanol.json，每台裝置通用
+  function scheduleCard(main) {
+    if (isDemo() || box.schedule) return null;
+    const answer = (label, value, message) => {
+      const button = h('button', { class: 'text-btn', type: 'button', onclick: () => guarded(button, async () => {
+        await box.setSchedule(value);
+        toast(message);
+        await showToday();
+      }) }, label);
+      return button;
+    };
+    return h('section', { class: 'block remind' }, h('h2', {}, '還差一步：設定每日排程'),
+      h('p', {}, '設定一次，以後每天早上 6 點 AI 會自動批改和出題。沒有設定的話，明天不會有新作業，要自己請 AI 出題。'),
+      h('div', { class: 'stack' }, h('button', { class: `btn wide${main ? ' main' : ''}`, type: 'button', onclick: showSetup }, '設定每日排程')),
+      answer('已經設定好了', 'on', '記下了，之後不再提醒。'),
+      answer('不用，我自己請 AI 出題', 'off', '好，之後不再提醒。想設定時，到「今天」頁最下面。'));
+  }
+
+  // 第一次使用的四個步驟
   function journey() {
     const steps = [
       ['做程度測驗', '15 題，大約 5 到 10 分鐘。不會的按「不會」，不要猜。'],
-      ['請 AI 批改', '做完馬上複製提示詞給你的 AI，大約等 1 到 2 分鐘。'],
+      ['請 AI 批改', '做完馬上複製提示詞給你的 AI，大約等 1 到 2 分鐘。AI 要先連接 Dropbox，建議現在就設定好。'],
       ['開始第一份作業', '當天就能做。之後每天一份，大約 15 分鐘。'],
+      ['設定每日排程', '設定一次，以後每天早上自動出題。需要 Claude 付費方案，也可以不設定。'],
     ];
     return h('section', { class: 'block next' }, h('h2', {}, '第一次使用'), h('ol', { class: 'journey' },
-      steps.map(([title, text], i) => stepItem(`${i + 1}. ${title}`, text, { 'aria-current': i === 0 ? 'step' : undefined }))));
+      steps.map(([title, text], i) => stepItem(`${i + 1}. ${title}`, text, { 'aria-current': i === 0 ? 'step' : undefined }))), connectGuide());
   }
 
   // 每日作業做完之後
@@ -562,13 +594,13 @@
       return h('section', { class: 'block next' }, h('h2', {}, '接下來'),
         h('p', {}, '試用版到這裡結束，不會批改造句。改用 Dropbox 登入後，會先做程度測驗，再由 AI 依你的程度出作業。'));
     }
-    return [h('section', { class: 'block next' }, h('h2', {}, '接下來'), h('ol', {},
-      stepItem('現在', '今天完成了，不用自己找 AI 批改。作答已存進 Dropbox，可以關掉網頁。'),
-      lesson.first && h('li', {}, h('strong', {}, '還沒設定每日排程的話'),
-        h('span', {}, '設定一次，以後每天早上 6 點就會自動批改和出題。設定過就不用再做。'),
-        h('button', { class: 'text-btn', type: 'button', onclick: showSetup }, '設定每日出題')),
-      stepItem('明天早上 6 點', 'AI 會自動批改造句，再依今天的表現出新作業。'),
-      stepItem('明天打開網站', '先看今天的批改，再開始新作業。'))), oneMore()];
+    return [scheduleCard(true), h('section', { class: 'block next' }, h('h2', {}, '接下來'), h('ol', {},
+      stepItem('現在', '今天完成了。作答已存進 Dropbox，可以關掉網頁。'),
+      box.schedule === 'on' ? [
+        stepItem('明天早上 6 點', 'AI 會自動批改造句，再依今天的表現出新作業。'),
+        stepItem('明天打開網站', '先看今天的批改，再開始新作業。'),
+      ] : stepItem('明天打開網站', `${box.schedule ? '' : '還沒設定排程的話，'}在「今天」頁複製提示詞給 AI，它會批改今天的作業，再出新的一份。`))),
+    oneMore()];
   }
 
   // 今天做完還想練：請 AI 先批改剛做完的，再出一份
@@ -625,7 +657,7 @@
         draw();
         toast('已複製。現在貼到你的 AI。');
       } else {
-        el.querySelector('details').open = true;
+        el.querySelector('.prompt-text').open = true;
         toast('無法自動複製。請長按下方文字手動複製。');
       }
     }
@@ -642,10 +674,12 @@
         h('h2', {}, '正在等 AI 的作業'),
         h('p', { role: 'status' }, '把提示詞貼給 AI 並送出後，大約等 1 到 2 分鐘。這一頁會自動檢查，作業好了就會打開。你也可以先離開，晚點再回來。'),
         h('div', { class: 'stack' }, button('現在檢查', true, () => check(true)), button('再複製一次提示詞', false, copyPrompt)),
-        h('p', { class: 'hint' }, '等超過 5 分鐘的話，回去看 AI 是不是在等你按「允許」，或回報了錯誤。'),
+        h('p', { class: 'hint' }, '等超過 5 分鐘的話，回去看 AI 是不是在等你按「允許」，或回報了錯誤。如果它說讀不到 Dropbox，請確認已經連接。'),
+        connectGuide(),
       ] : [
         h('h2', {}, title),
         h('p', {}, `你的 AI 會${what}。需要能讀寫 Dropbox 的 AI，例如已連接 Dropbox 的 Claude。`),
+        connectGuide(),
         h('div', { class: 'stack' }, button('複製給 AI 的提示詞', true, copyPrompt)),
         h('ol', {},
           stepItem('1. 複製提示詞', '按上面的按鈕。'),
@@ -653,7 +687,7 @@
           stepItem('3. 回到這一頁等', '大約 1 到 2 分鐘，作業好了會自動打開。')),
         kind === 'test' && h('p', { class: 'hint' }, '已經設定每日排程的話，也可以不做這一步，等下一個早上 6 點自動處理。'),
       ]).filter(Boolean),
-      h('details', {}, h('summary', {}, '看提示詞內容'), h('pre', { class: 'script', tabindex: '0' }, prompt)));
+      h('details', { class: 'prompt-text' }, h('summary', {}, '看提示詞內容'), h('pre', { class: 'script', tabindex: '0' }, prompt)));
     }
 
     draw();
@@ -763,7 +797,6 @@
       }
       const opened = path ? await openLesson(path) : null;
       const feedback = await latestFeedback(opened ? dateOf(path) : '9999');
-      if (opened) opened.first = !!feedback && feedback.test;
       lesson = opened;
       return todayParts(date, feedback, test && !test.graded);
     }, () => { onToday = true; todayLoadedAt = Date.now(); });
@@ -810,6 +843,7 @@
             : test ? '' : `今天有 ${contents}${ending ? `，最後${ending}` : ''}。`),
         h('div', { class: 'stack' }, h('button', { class: `btn wide${waitingForAi ? '' : ' main'}`, type: 'button', onclick: showStep }, label)),
         index > 0 && Tiles.bench({ count: steps.length, laid: Math.min(index, steps.length) }),
+        !finished && !test && scheduleCard(false),
         finished && !test && nextSteps());
       if (feedback && finished) parts.push(feedbackCard(feedback, false));
     } else if (needsTest) {
@@ -820,11 +854,10 @@
     } else {
       const early = new Date().getHours() < 6;
       parts.push(h('div', { class: 'empty' }, h('h1', { class: 'prompt zh' }, '今天的作業還沒出現'),
-        h('p', { class: 'hint' }, early ? '設定過每日排程的話，早上 6 點會自動出現，等到那時候再來就好。'
-          : '設定過每日排程的話，應該早上 6 點就會出現。沒有的話，可能是排程沒有執行。')),
-      aiPanel('daily'),
-      h('p', { class: 'hint' }, '還沒設定每日排程？設定一次，以後就不用每天自己找 AI。'),
-      h('button', { class: 'text-btn', type: 'button', onclick: showSetup }, '設定每日出題'));
+        h('p', { class: 'hint' }, box.schedule !== 'on' ? '還沒有每日排程，所以不會自動出題。可以現在請 AI 出一份。'
+          : early ? '早上 6 點會自動出現，等到那時候再來就好。'
+            : '應該早上 6 點就會出現，可能是排程沒有執行。請到 Claude 看排程的執行紀錄，或現在請 AI 出一份。')),
+      aiPanel('daily'), scheduleCard(false));
       if (feedback) parts.push(feedbackCard(feedback, false));
     }
     parts.push(isDemo()
@@ -910,6 +943,15 @@
         class: `btn wide ${state === 'missing' ? '' : 'main'}`, type: 'button',
         onclick: async () => toast(await copy(prompt) ? '已複製。貼到 Claude 就會建立排程。' : '無法自動複製。請長按下方文字手動複製。'),
       }, '複製排程提示詞');
+      const isOn = box.schedule === 'on';
+      const report = h('button', {
+        class: 'btn wide', type: 'button', disabled: isDemo(),
+        onclick: () => guarded(report, async () => {
+          await box.setSchedule(isOn ? 'off' : 'on');
+          toast(isOn ? '記下了，改成自己請 AI 出題。' : '記下了，之後不再提醒。');
+          await showToday();
+        }),
+      }, isOn ? '我停用排程了' : '我設定好排程了');
       return [
         h('button', { class: 'text-btn', type: 'button', onclick: showToday }, '回到今天'),
         h('h1', { class: 'prompt zh' }, '設定每日出題'),
@@ -919,10 +961,15 @@
               : 'Dropbox 裡的規則和網站的版本不同，可能是你改過，或網站有新版。沒有問題就不用更換。'),
           state !== 'same' && h('div', { class: 'stack' }, put)),
         h('section', { class: 'block' }, h('h2', {}, '2. 建立每天早上 6 點的排程'),
-          h('p', {}, '複製提示詞，貼到已經連接 Dropbox 的 Claude。'),
+          h('p', {}, '複製提示詞，貼到已經連接 Dropbox 的 Claude。自動排程需要 Claude 付費方案。'),
+          connectGuide(),
           h('div', { class: 'stack' }, copyPrompt),
           h('pre', { class: 'script', tabindex: '0', 'aria-label': '排程提示詞' }, prompt)),
-        h('section', { class: 'block' }, h('h2', {}, '3. 確認有作用'),
+        h('section', { class: 'block' }, h('h2', {}, '3. 回報設定好了'),
+          h('p', {}, box.schedule === 'on' ? '已經記下你設定好排程。如果之後停掉排程，按下面的按鈕，網站就不會再說明天會自動出題。'
+            : 'Claude 說排程建立好之後，回來按這個按鈕，網站就不會再提醒。'),
+          h('div', { class: 'stack' }, report)),
+        h('section', { class: 'block' }, h('h2', {}, '4. 確認有作用'),
           h('p', {}, '排程會在下一個早上 6 點第一次執行。之後打開網站，看到新作業就代表成功。'),
           h('p', { class: 'hint' }, '不想等的話，「今天」頁沒有作業時，可以複製提示詞請 AI 馬上出題。')),
       ];
@@ -944,10 +991,16 @@
       h('header', { class: 'title' }, es('LetsEspanol', 'h1'), h('p', {}, '每天 15 分鐘，跟西班牙人聊起來')),
       message && h('p', { class: 'verdict accent', role: 'alert' }, message),
       h('p', { class: 'lead' }, '作業和學習紀錄都存在你的 Dropbox。這個網站只能讀寫自己的專用資料夾，看不到你的其他檔案。'),
+      h('section', { class: 'block next' }, h('h2', {}, '開始前，先準備好'), h('ol', {},
+        stepItem('Dropbox 帳號', '用來登入這個網站，也用來存作業。'),
+        stepItem('已連接 Dropbox 的 Claude', '出題和批改都靠它。登入這個網站不會幫 Claude 連上 Dropbox，要在 Claude 裡另外連接一次。其他能讀寫 Dropbox 的 AI 也可以。'),
+        stepItem('Claude 付費方案（選用）', '想每天早上自動出題才需要。沒有的話，想練的時候再請 AI 出題。')),
+      connectGuide()),
       h('section', { class: 'block next' }, h('h2', {}, '第一次使用'), h('ol', {},
         stepItem('1. 用 Dropbox 登入', '選一個資料夾放作業。'),
         stepItem('2. 做程度測驗', '第一份是 15 題的測驗，不是一般作業。'),
-        stepItem('3. 請 AI 批改', '它會依你的程度，當天就出第一份作業。'))),
+        stepItem('3. 請 AI 批改', '它會依你的程度，當天就出第一份作業。'),
+        stepItem('4. 設定每日排程', '設定一次，以後每天早上自動出題。'))),
       h('div', { class: 'stack' }, login,
         h('button', { class: 'btn wide', type: 'button', onclick: startDemo }, '先用範例試用')),
       !canLogin && h('p', { class: 'hint' }, '直接打開檔案時不能登入。請執行專案裡的 start.cmd，再從 http://localhost:8765/ 登入。'),
