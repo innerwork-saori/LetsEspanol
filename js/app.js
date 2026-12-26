@@ -565,7 +565,7 @@
     }, '完成今天的作業');
     show([lessonTop(),
       h('h1', { class: 'prompt zh' }, '開口聊一聊'),
-      h('p', { class: 'hint' }, '把提示詞貼到你的 AI，用語音模式聊大約 5 分鐘。'),
+      h('p', { class: 'tip' }, '把提示詞貼到你的 AI，用語音模式聊大約 5 分鐘。'),
       h('div', { class: 'stack' }, copyButton),
       h('pre', { class: 'script', tabindex: '0', 'aria-label': '提示詞內容' }, lesson.hw.speaking),
       h('div', { class: 'block' },
