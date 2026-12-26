@@ -586,6 +586,30 @@
     }, showResult);
   }
 
+  // 做完才想到要貼口說的錯誤整理：在完成畫面和「今天」頁都能補
+  function lateNotes() {
+    const target = lesson;
+    if (!target.hw.speaking || target.hw.speakingNotes) return null;
+    const notes = h('textarea', { id: 'notes', class: 'paste' });
+    const save = h('button', {
+      class: 'btn wide', type: 'button',
+      onclick: () => {
+        if (!notes.value.trim()) { toast('先把 AI 的錯誤整理貼上來。'); notes.focus(); return; }
+        guarded(save, async () => {
+          save.textContent = '存檔中…';
+          commit(target, Markdown.setQuotedSection(target.text, '口說錯誤整理', notes.value));
+          await flush(target);
+          card.replaceWith(h('p', { class: 'tip', role: 'status' }, '口說的錯誤整理存好了。'));
+        });
+      },
+    }, '存下錯誤整理');
+    const card = h('section', { class: 'block remind' },
+      h('h2', {}, h('label', { for: 'notes' }, '口說的錯誤整理還沒貼')),
+      h('p', {}, '聊完請 AI 整理你的錯誤，貼到這裡，下一份作業會針對這些地方出題。沒有聊也可以不貼。'),
+      notes, h('div', { class: 'stack' }, save));
+    return card;
+  }
+
   function showResult() {
     const test = isTest(lesson.hw) && !isDemo();
     show([
@@ -593,6 +617,7 @@
       h('p', { class: 'hint' }, scoreLine(lesson.hw)),
       test && aiPanel('test'),
       Tiles.bench({ count: lesson.steps.length, laid: lesson.steps.length, cls: 'finished', label: '貼滿碎磚花朵的波浪長椅' }),
+      lateNotes(),
       !test && nextSteps(),
       missedList(lesson.hw),
     ], dock(h('button', { class: test ? 'btn' : 'btn main', type: 'button', onclick: showToday }, '回到今天')));
@@ -885,7 +910,10 @@
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) return;
     if (panel && panel.el.isConnected) panel.check(false); // 從 AI 切回來時馬上檢查
-    else if (onToday && Date.now() - todayLoadedAt > 60000) showToday();
+    else if (onToday && Date.now() - todayLoadedAt > 60000) {
+      const notes = document.getElementById('notes');
+      if (!notes || !notes.value.trim()) showToday(); // 貼到一半不要重新整理
+    }
   });
 
   function feedbackCard(feedback, open) {
@@ -923,6 +951,7 @@
         h('div', { class: 'stack' }, h('button', { class: `btn wide${waitingForAi ? '' : ' main'}`, type: 'button', onclick: showStep }, label)),
         index > 0 && Tiles.bench({ count: steps.length, laid: Math.min(index, steps.length) }),
         !finished && !test && scheduleCard(false),
+        finished && lateNotes(),
         finished && !test && nextSteps());
       if (feedback && finished) parts.push(feedbackCard(feedback, false));
     } else if (needsTest) {
