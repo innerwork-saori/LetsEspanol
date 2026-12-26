@@ -529,7 +529,7 @@
         h('p', { class: 'task' }, `跟讀 ${n + 1} / ${lines.length}${now ? `：${now.name}` : ''}`),
         covered ? h('button', { class: 'btn wide covered', type: 'button', onclick: () => draw(n, round, true) }, '看文字') : es(line.text, 'h1', 'prompt'),
         line.zh && h('p', { class: 'hint' }, line.zh),
-        h('p', { class: 'block' }, now ? now.tip : `跟著聲音一起念出來，練發音和語調。共 ${lines.length} 句，每句播三次，大約 2 分鐘。`),
+        h('p', { class: 'tip' }, now ? now.tip : `跟著聲音一起念出來，練發音和語調。共 ${lines.length} 句，每句播三次，大約 2 分鐘。`),
         h('button', { class: 'text-btn', type: 'button', onclick: done }, '跳過跟讀'),
       ], dock(now && h('button', { class: 'btn', type: 'button', onclick: () => say(line.text, now.rate) }, '再播一次'),
         h('button', { class: 'btn main', type: 'button', onclick: main[1] }, main[0])));

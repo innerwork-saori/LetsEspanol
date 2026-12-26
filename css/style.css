@@ -176,6 +176,7 @@ textarea.answer { line-height: 1.45; resize: vertical; }
 .verdict .note { margin-top: .5rem; }
 
 /* 口說與批改 */
+.tip { margin: 1.5rem 0 1rem; padding: 1rem 1.125rem; background: var(--warn-bg); border-left: 6px solid var(--sun); border-radius: 6px; font-size: 1.25rem; font-weight: 700; line-height: 1.5; }
 .covered { margin-top: .5rem; border-style: dashed; }
 .script { margin-top: 1rem; padding: 1rem 1.125rem; max-height: 17rem; overflow: auto; white-space: pre-wrap; background: var(--glaze); border: 1px solid var(--line); border-radius: 6px; font: inherit; font-size: .9375rem; }
 .stack { display: grid; gap: .75rem; margin-top: 1rem; }
