@@ -30,6 +30,12 @@
     return null;
   }
 
+  // 新作業還沒出現時，可以接著做昨天最新的那份。批改過的就不再接，之後寫的造句不會有人改
+  function yesterdayHomework(paths, feedback, date) {
+    const path = newestHomework(paths, addDays(date, -1));
+    return path && !feedback.includes(`批改/${path.split('/').pop()}`) ? path : null;
+  }
+
   function nextInterval(current, outcome) {
     if (outcome === 'wrong') return 1;
     if (outcome === 'accent' || outcome === 'new') return Math.max(1, current);
@@ -130,7 +136,7 @@
   // 沒有「下次複習」的卡（例如在 Obsidian 手動新增的）視為該複習了
   const isDue = (meta, today) => !meta['下次複習'] || meta['下次複習'] <= today;
 
-  const api = { TENSES, dateString, addDays, MAX_PER_DAY, homeworkPath, partOf, newestHomework, nextInterval, cardPath, summarize, verbLessons, updateCard, indexRow, updateIndex, isDue };
+  const api = { TENSES, dateString, addDays, MAX_PER_DAY, homeworkPath, partOf, newestHomework, yesterdayHomework, nextInterval, cardPath, summarize, verbLessons, updateCard, indexRow, updateIndex, isDue };
   if (node) module.exports = api;
   else root.Review = api;
 })(typeof window !== 'undefined' ? window : globalThis);

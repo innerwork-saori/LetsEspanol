@@ -141,6 +141,15 @@ test('同一天多份作業：取最新的一份，不受其他日期影響', ()
   assert.deepEqual(['2026-12-31', '2026-12-31-2', '2026-12-31-3'].map(R.partOf), [1, 2, 3]);
 });
 
+test('跨過午夜：接著做昨天最新的一份，批改過或更早的不接', () => {
+  const paths = ['2026-12-29', '2026-12-30', '2026-12-30-2'].map(R.homeworkPath);
+  assert.equal(R.yesterdayHomework(paths, [], TODAY), R.homeworkPath('2026-12-30-2'));
+  assert.equal(R.yesterdayHomework(paths, ['批改/2026-12-30.md'], TODAY), R.homeworkPath('2026-12-30-2'));
+  assert.equal(R.yesterdayHomework(paths, ['批改/2026-12-30-2.md'], TODAY), null);
+  assert.equal(R.yesterdayHomework(paths, [], '2027-01-01'), null);
+  assert.equal(R.yesterdayHomework([R.homeworkPath('2026-12-31')], [], '2027-01-01'), R.homeworkPath('2026-12-31'));
+});
+
 test('作業結果更新卡片：取最差結果、重複套用不重複計算、保留自己的筆記', () => {
   let t = raw;
   const answer = (id, r) => { t = M.setField(t, '題目', id, '結果', r); };

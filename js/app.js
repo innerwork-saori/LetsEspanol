@@ -181,6 +181,15 @@
   // 今天最新的一份：做完測驗當天，或使用者要求「再來一份」時，會有好幾份
   const newestToday = async () => Review.newestHomework(await files.list('作業'), today());
 
+  // 昨天做到一半、還沒批改的作業。過了午夜到新作業出現之前都能接著做
+  async function openUnfinished() {
+    const path = Review.yesterdayHomework(await files.list('作業'), await files.list('批改'), today());
+    const opened = path && await openLesson(path);
+    return opened && opened.hw.meta['狀態'] === '進行中' && !isTest(opened.hw) ? opened : null;
+  }
+  const isLate = () => lesson.date !== today();
+  const beforeSchedule = () => box.schedule === 'on' && new Date().getHours() < 6;
+
   // 還沒有測驗結果時，不論哪一天開始的測驗都接著做
   async function findTest() {
     if (await files.read('程度測驗結果.md')) return { graded: true };
@@ -440,7 +449,7 @@
     let title = answer ? '答錯了' : `答案是 ${model}`;
     if (result === RESULT.right) { kind = 'right'; title = '答對了'; }
     if (result === RESULT.accent) { kind = 'accent'; title = `答對了，注意重音：${model}`; }
-    if (result === RESULT.pending) { kind = 'pending'; title = isTest(lesson.hw) ? '已存下，做完後由 AI 批改' : '已存下，明天早上會批改'; }
+    if (result === RESULT.pending) { kind = 'pending'; title = isTest(lesson.hw) ? '已存下，做完後由 AI 批改' : isLate() ? '已存下，下次出題時會批改' : '已存下，明天早上會批改'; }
     if (result === RESULT.wrong && answer && Grading.onlyAccentWrong(q, answer)) title = `只差重音：${model}`;
     if (q.type === '造句' && !answer) title = '可以這樣說';
     return h('div', { class: `verdict ${kind}` },
@@ -540,7 +549,7 @@
   function shadowScreen({ lines }) {
     applyReview(lesson).catch((e) => console.error(e)); // 題目都做完了，先在背景更新
     const last = lesson.index === lesson.steps.length - 1;
-    shadowing(lines, { top: lessonTop, done: next, doneLabel: last ? '完成今天的作業' : '接著開口聊' });
+    shadowing(lines, { top: lessonTop, done: next, doneLabel: last ? '完成這份作業' : '接著開口聊' });
   }
 
   function speakingScreen() {
@@ -562,7 +571,7 @@
         await flush(target);
         if (lesson === target && done.isConnected) next();
       }),
-    }, '完成今天的作業');
+    }, '完成這份作業');
     show([lessonTop(),
       h('h1', { class: 'prompt zh' }, '開口聊一聊'),
       h('p', { class: 'tip' }, '把提示詞貼到你的 AI，用語音模式聊大約 5 分鐘。'),
@@ -570,7 +579,7 @@
       h('pre', { class: 'script', tabindex: '0', 'aria-label': '提示詞內容' }, lesson.hw.speaking),
       h('div', { class: 'block' },
         h('label', { for: 'notes' }, '貼回 AI 的錯誤整理（可以不填）'),
-        h('p', { class: 'hint' }, '明天會針對這些地方出題。'), notes),
+        h('p', { class: 'hint' }, '下一份作業會針對這些地方出題。'), notes),
     ], dock(done));
   }
 
@@ -613,7 +622,7 @@
   function showResult() {
     const test = isTest(lesson.hw) && !isDemo();
     show([
-      h('h1', { class: 'prompt zh' }, test ? '測驗完成了' : '今天的作業完成了'),
+      h('h1', { class: 'prompt zh' }, test ? '測驗完成了' : isLate() ? `${niceDate(lesson.date)}的作業完成了` : '今天的作業完成了'),
       h('p', { class: 'hint' }, scoreLine(lesson.hw)),
       test && aiPanel('test'),
       Tiles.bench({ count: lesson.steps.length, laid: lesson.steps.length, cls: 'finished', label: '貼滿碎磚花朵的波浪長椅' }),
@@ -674,6 +683,12 @@
     if (isDemo()) {
       return h('section', { class: 'block next' }, h('h2', {}, '接下來'),
         h('p', {}, '試用版到這裡結束，不會批改造句。改用 Dropbox 登入後，會先做程度測驗，再由 AI 依你的程度出作業。'));
+    }
+    if (isLate()) {
+      return [scheduleCard(true), h('section', { class: 'block next' }, h('h2', {}, '接下來'), h('ol', {},
+        stepItem('現在', '這份作業完成了。作答已存進 Dropbox，可以關掉網頁。'),
+        beforeSchedule() ? stepItem('今天早上 6 點', 'AI 會自動批改這份作業，再出今天的新作業。')
+          : stepItem('今天的作業', '回到「今天」頁。新作業還沒出現的話，可以在那裡複製提示詞，請 AI 批改這一份並出題。')))];
     }
     return [scheduleCard(true), h('section', { class: 'block next' }, h('h2', {}, '接下來'), h('ol', {},
       stepItem('現在', '今天完成了。作答已存進 Dropbox，可以關掉網頁。'),
@@ -877,8 +892,8 @@
         test = await findTest();
         path = test.path || null;
       }
-      const opened = path ? await openLesson(path) : null;
-      const feedback = await latestFeedback(opened ? dateOf(path) : '9999');
+      const opened = path ? await openLesson(path) : test.graded ? await openUnfinished() : null;
+      const feedback = await latestFeedback(opened ? dateOf(opened.path) : '9999');
       lesson = opened;
       return todayParts(date, feedback, test && !test.graded);
     }, () => { onToday = true; todayLoadedAt = Date.now(); updateSite().catch((e) => console.warn(e)); });
@@ -928,6 +943,7 @@
     if (lesson) {
       const { hw, steps, index } = lesson;
       const finished = index >= steps.length;
+      const late = !test && isLate();
       const review = hw.questions.filter((q) => q.block === '複習').length;
       const reading = hw.questions.filter((q) => q.block === '閱讀').length;
       const intro = Markdown.scan(lesson.text);
@@ -940,6 +956,8 @@
       const shadow = Markdown.shadowLines(hw).length;
       const ending = [hw.reading && `讀一篇短文${reading ? `（${reading} 題）` : ''}`, shadow && `跟讀 ${shadow} 句`, hw.speaking && '開口聊一段'].filter(Boolean).join('、');
       parts.push(
+        late && h('p', { class: 'tip' }, `這是${niceDate(lesson.date)}還沒做完的作業。${beforeSchedule()
+          ? '早上 6 點會批改它，並換成今天的新作業，請在那之前做完。' : '可以先做完，今天的作業出現後就會換成新的。'}`),
         h('header', { class: 'title' }, es(hw.title, 'h1'), h('p', {}, hw.meta['主題'])),
         h('p', { class: 'lead' }, !test ? lead : finished ? '測驗做完了，接著請 AI 批改。' : '開始之前，先用 15 題找出你的程度。'),
         feedback && !finished && feedbackCard(feedback, index === 0),
@@ -951,6 +969,8 @@
         h('div', { class: 'stack' }, h('button', { class: `btn wide${waitingForAi ? '' : ' main'}`, type: 'button', onclick: showStep }, label)),
         index > 0 && Tiles.bench({ count: steps.length, laid: Math.min(index, steps.length) }),
         !finished && !test && scheduleCard(false),
+        late && h('details', { open: isWaiting(lesson.path) }, h('summary', {}, '不做完，直接請 AI 出今天的作業'),
+          h('p', { class: 'hint' }, 'AI 會批改已經寫的部分，沒寫的就跳過。'), aiPanel('daily')),
         finished && lateNotes(),
         finished && !test && nextSteps());
       if (feedback && finished) parts.push(feedbackCard(feedback, false));
