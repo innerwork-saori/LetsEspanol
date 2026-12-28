@@ -1,7 +1,7 @@
 (function () {
   'use strict';
   const box = Dropbox.create({
-    appKey: window.DROPBOX_APP_KEY, storage: localStorage, session: sessionStorage,
+    appKey: window.DROPBOX_APP_KEY, storage: localStorage, session: sessionStorage, store: window.FileCache,
     fetch: (...args) => window.fetch(...args),
   });
   const DEMO = 'letsespanol:demo';
@@ -182,8 +182,8 @@
   const newestToday = async () => Review.newestHomework(await files.list('作業'), today());
 
   // 昨天做到一半、還沒批改的作業。過了午夜到新作業出現之前都能接著做
-  async function openUnfinished() {
-    const path = Review.yesterdayHomework(await files.list('作業'), await files.list('批改'), today());
+  async function openUnfinished(homeworks, feedbacks) {
+    const path = Review.yesterdayHomework(homeworks, feedbacks, today());
     const opened = path && await openLesson(path);
     return opened && opened.hw.meta['狀態'] === '進行中' && !isTest(opened.hw) ? opened : null;
   }
@@ -839,8 +839,8 @@
   }
 
   // 這份作業之前最新的一份批改
-  async function latestFeedback(before) {
-    const name = (await files.list('批改')).map(dateOf).filter((n) => n < before).sort().pop();
+  async function latestFeedback(feedbacks, before) {
+    const name = feedbacks.map(dateOf).filter((n) => n < before).sort().pop();
     if (!name) return null;
     const [text, source] = await Promise.all([files.read(`批改/${name}.md`), files.read(homeworkPath(name))]);
     return { date: name, text, level: Markdown.scan(text).meta['程度'], test: !!source && isTest(Markdown.parseHomework(source)) };
@@ -884,16 +884,22 @@
         await flush(leaving).catch(() => {});
       }
       await recoverDrafts();
-      if (isDemo()) await seed(); else await prepareRules();
+      if (isDemo()) await seed();
+      // 每次問 Dropbox 都要等，互不相干的就一起問
+      const [homeworks, feedbacks] = await Promise.all([files.list('作業'), files.list('批改'), isDemo() || prepareRules()]);
       const date = today();
-      let path = await newestToday();
+      const path = Review.newestHomework(homeworks, date);
       let test = null;
-      if (!path) {
-        test = await findTest();
-        path = test.path || null;
+      let opened;
+      let feedback;
+      if (path) {
+        [opened, feedback] = await Promise.all([openLesson(path), latestFeedback(feedbacks, dateOf(path))]);
+      } else {
+        let unfinished;
+        [test, unfinished] = await Promise.all([findTest(), openUnfinished(homeworks, feedbacks)]);
+        opened = test.path ? await openLesson(test.path) : test.graded ? unfinished : null;
+        feedback = await latestFeedback(feedbacks, opened ? dateOf(opened.path) : '9999');
       }
-      const opened = path ? await openLesson(path) : test.graded ? await openUnfinished() : null;
-      const feedback = await latestFeedback(opened ? dateOf(opened.path) : '9999');
       lesson = opened;
       return todayParts(date, feedback, test && !test.graded);
     }, () => { onToday = true; todayLoadedAt = Date.now(); updateSite().catch((e) => console.warn(e)); });

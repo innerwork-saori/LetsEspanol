@@ -4,6 +4,7 @@
 
   const AUTH = 'letsespanol:auth';
   const LOGIN = 'letsespanol:login';
+  const FOLDER = 'letsespanol:folder'; // 上次用的資料夾，只用來提早檢查它還在不在
   const CONFIG = '/letsespanol.json'; // 存選定的資料夾，換裝置時不用重選
   const FOLDERS = ['作業', '批改', '單字', '動詞', '週報'];
   const SCOPES = 'files.metadata.read files.content.read files.content.write';
@@ -28,18 +29,34 @@
     return out;
   }
 
-  function create({ appKey, storage, session, fetch, wait = (ms) => new Promise((r) => setTimeout(r, ms)) }) {
+  const noStore = { get: async () => null, set: async () => {}, clear: async () => {} };
+
+  // store：這台裝置上的檔案暫存（storage.js 的 FileCache）。版本和 Dropbox 相同才會使用
+  function create({ appKey, storage, session, fetch, store = noStore, wait = (ms) => new Promise((r) => setTimeout(r, ms)) }) {
     let auth = JSON.parse(storage.getItem(AUTH) || 'null'); // { refresh, access, expires }
     let refreshing = null;
     let base = '';
     let schedule = '';
     const revs = new Map(); // 讀到的版本；寫入時版本不符就拒絕，不會蓋掉別處的修改
-    const cache = new Map(); // `${path}@${rev}` → 內容
+    const cache = new Map(); // 路徑 → { rev, text }
 
     function saveAuth(next) {
       auth = next;
       if (next) storage.setItem(AUTH, JSON.stringify(next));
       else storage.removeItem(AUTH);
+    }
+
+    // 不留下這個帳號的內容
+    function forget() {
+      revs.clear();
+      cache.clear();
+      return store.clear();
+    }
+
+    function remember(path, rev, text) {
+      revs.set(path, rev);
+      cache.set(path, { rev, text });
+      if (auth) store.set(`${base}/${path}`, { rev, text }); // 不用等它存完
     }
 
     async function send(url, options) {
@@ -91,7 +108,7 @@
           const t = await requestToken({ grant_type: 'refresh_token', refresh_token: auth.refresh });
           saveAuth({ ...auth, access: t.access_token, expires: Date.now() + t.expires_in * 1000 });
         } catch (e) {
-          if (e.kind === 'auth') saveAuth(null);
+          if (e.kind === 'auth') { saveAuth(null); storage.removeItem(FOLDER); await forget(); }
           throw e;
         } finally { refreshing = null; }
       })();
@@ -185,8 +202,26 @@
     async function read(path) {
       const file = await download(`${base}/${path}`);
       if (!file) { revs.delete(path); return null; }
-      revs.set(path, file.rev);
+      remember(path, file.rev, file.text);
       return file.text;
+    }
+
+    // 剛列出的版本和暫存的相同就不用下載
+    async function readVersion(path, rev) {
+      let saved = cache.get(path);
+      if (!saved || saved.rev !== rev) saved = await store.get(`${base}/${path}`);
+      if (!saved || saved.rev !== rev) return await read(path) || '';
+      revs.set(path, rev);
+      cache.set(path, saved);
+      return saved.text;
+    }
+
+    async function folderExists(path) {
+      if (!path) return true; // App folder 本身
+      try { return (await rpc('files/get_metadata', { path }))['.tag'] === 'folder'; } catch (e) {
+        if (e.kind === 'not_found') return false;
+        throw e;
+      }
     }
 
     // letsespanol.json：選定的資料夾，和使用者設定排程了沒
@@ -216,36 +251,34 @@
       async logout() {
         try { await rpc('auth/token/revoke', null); } catch (e) { /* 連不上也要能在這台裝置登出 */ }
         saveAuth(null);
+        storage.removeItem(FOLDER);
         base = '';
         schedule = '';
-        revs.clear();
-        cache.clear();
+        await forget();
       },
 
       // 讀回之前選的資料夾；沒選過或已被刪除時回傳 false
       async loadFolder() {
+        // 讀設定的同時先檢查上次的資料夾，猜對就少等一輪
+        const guess = storage.getItem(FOLDER);
+        const early = guess ? folderExists(guess) : null;
+        if (early) early.catch(() => {}); // 猜錯時不會用到它的結果
         const { data } = await readConfig();
         const { folder } = data;
         schedule = data.schedule || '';
         if (typeof folder !== 'string') return false;
-        if (folder) {
-          try {
-            if ((await rpc('files/get_metadata', { path: folder }))['.tag'] !== 'folder') return false;
-          } catch (e) {
-            if (e.kind === 'not_found') return false;
-            throw e;
-          }
-        }
+        if (!await (early && folder === guess ? early : folderExists(folder))) return false;
         base = folder;
+        storage.setItem(FOLDER, folder);
         return true;
       },
 
       async chooseFolder(folder) {
         for (const name of FOLDERS) await makeFolder(`${folder}/${name}`);
         await saveConfig({ folder });
+        await forget();
         base = folder;
-        revs.clear();
-        cache.clear();
+        storage.setItem(FOLDER, folder);
       },
 
       async subfolders(path) {
@@ -258,13 +291,9 @@
       async list(folder) { return (await markdownIn(folder)).map((f) => f.path); },
       read,
       async readAll(folder) {
-        return mapLimit(await markdownIn(folder), 6, async ({ path, rev }) => {
-          const key = `${path}@${rev}`;
-          if (!cache.has(key)) cache.set(key, await read(path) || '');
-          return { path, text: cache.get(key) };
-        });
+        return mapLimit(await markdownIn(folder), 6, async ({ path, rev }) => ({ path, text: await readVersion(path, rev) }));
       },
-      async write(path, text) { revs.set(path, await upload(`${base}/${path}`, text, revs.get(path))); },
+      async write(path, text) { remember(path, await upload(`${base}/${path}`, text, revs.get(path)), text); },
     };
   }
 

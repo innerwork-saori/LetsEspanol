@@ -11,12 +11,12 @@ function memory() {
 }
 const reply = (status, body, headers = {}) => new Response(typeof body === 'string' ? body : JSON.stringify(body), { status, headers });
 
-function setup(handler) {
+function setup(handler, store) {
   const calls = [];
   const storage = memory();
   storage.setItem('letsespanol:auth', JSON.stringify({ refresh: 'R', access: 'A', expires: Date.now() + 1e7 }));
   const box = Dropbox.create({
-    appKey: 'KEY', storage, session: memory(), wait: async () => {},
+    appKey: 'KEY', storage, session: memory(), store, wait: async () => {},
     fetch: async (url, o) => { calls.push({ url, o }); return handler(url, o, calls.length); },
   });
   return { box, calls, storage };
@@ -102,4 +102,54 @@ test('排程狀態存在 letsespanol.json，和資料夾互不覆蓋', async () 
   assert.equal(await other.loadFolder(), true);
   assert.equal(other.folder, '/b');
   assert.equal(other.schedule, 'on');
+});
+
+test('讀過的檔案留在裝置上：版本沒變就不下載，變了才下載，登出時清掉', async () => {
+  const saved = new Map();
+  const store = { get: async (k) => saved.get(k) || null, set: async (k, v) => { saved.set(k, v); }, clear: async () => saved.clear() };
+  const remote = { 'a.md': ['r1', 'uno'], 'b.md': ['r1', 'dos'] };
+  const handler = (url, o) => {
+    if (url.includes('list_folder')) {
+      return reply(200, { has_more: false, entries: Object.entries(remote).map(([name, [rev]]) => ({ '.tag': 'file', name, path_display: `/單字/${name}`, rev })) });
+    }
+    if (url.includes('files/download')) {
+      const [rev, text] = remote[JSON.parse(o.headers['Dropbox-API-Arg']).path.split('/').pop()];
+      return reply(200, text, { 'Dropbox-API-Result': JSON.stringify({ rev }) });
+    }
+    return reply(200, { rev: 'r9' });
+  };
+  const downloads = (s) => s.calls.filter((c) => c.url.includes('files/download')).length;
+  const first = setup(handler, store);
+  await first.box.readAll('單字');
+  assert.equal(downloads(first), 2);
+
+  remote['b.md'] = ['r2', 'tres'];
+  const reopened = setup(handler, store); // 重新打開網站
+  assert.deepEqual((await reopened.box.readAll('單字')).map((f) => f.text), ['uno', 'tres']);
+  assert.equal(downloads(reopened), 1);
+  await reopened.box.write('單字/a.md', 'cuatro'); // 從暫存讀到的也要帶版本
+  assert.equal(JSON.parse(reopened.calls.at(-1).o.headers['Dropbox-API-Arg']).mode.update, 'r1');
+  remote['a.md'] = ['r9', 'cuatro'];
+  assert.equal((await reopened.box.readAll('單字'))[0].text, 'cuatro');
+  assert.equal(downloads(reopened), 1); // 自己剛寫的不用再下載
+
+  await reopened.box.logout();
+  assert.equal(saved.size, 0);
+});
+
+test('上次的資料夾提早檢查：猜錯時以設定檔為準，被刪掉就重選', async () => {
+  let folder = '/a';
+  const gone = new Set();
+  const { box, storage } = setup((url, o) => {
+    if (url.includes('files/download')) return reply(200, JSON.stringify({ folder }), { 'Dropbox-API-Result': '{"rev":"r"}' });
+    return gone.has(JSON.parse(o.body).path) ? reply(409, { error_summary: 'path/not_found/..' }) : reply(200, { '.tag': 'folder' });
+  });
+  assert.equal(await box.loadFolder(), true);
+  assert.equal(storage.getItem('letsespanol:folder'), '/a');
+  folder = '/b';
+  gone.add('/a');
+  assert.equal(await box.loadFolder(), true);
+  assert.equal(box.folder, '/b');
+  gone.add('/b');
+  assert.equal(await box.loadFolder(), false);
 });
