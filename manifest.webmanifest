@@ -1,0 +1,16 @@
+{
+  "name": "LetsEspañol",
+  "short_name": "LetsEspañol",
+  "description": "每天 15 分鐘上下的西班牙文練習，題目依照你的程度產生。",
+  "lang": "zh-Hant",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#e4f1e2",
+  "theme_color": "#b7c8b5",
+  "icons": [
+    { "src": "img/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "img/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "img/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}
