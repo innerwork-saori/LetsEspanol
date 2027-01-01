@@ -853,6 +853,7 @@
     '89b78c310100449352a9f2917378185defab0ef0f137312ef383dc86863ff297',
     '0de14f33d2a89c82a55bcf437c8d7af456c858c7fa0ed961c133a2fda7f38b68',
     '2aae5a376b2ed6e79968eb6504876da40ec26e8bd9a9aa72acabe3b578cb79d3',
+    '8eb34a83ca7cfdd5c24add6147c6df1554f85577addf5585ca0bdf8e07aad2e0',
   ];
   let rulesReady = null;
   async function sha256(text) {
