@@ -812,10 +812,16 @@
   }
 
   // ---- 分頁：今天、單字、紀錄 ----
+  const TAB_ICONS = {
+    今天: '<path d="M4 12a4.6 4.6 0 1 1 8-8 4.6 4.6 0 1 1 8 8 4.6 4.6 0 1 1-8 8 4.6 4.6 0 1 1-8-8Z"/><circle cx="12" cy="12" r="3"/>',
+    單字: '<path d="M8 4h11a1.5 1.5 0 0 1 1.5 1.5V16"/><rect x="3.5" y="7.5" width="13.5" height="12.5" rx="1.5"/><path d="M7 12h6.5M7 15.5h4"/>',
+    紀錄: '<path d="M6 3.5h12a1.5 1.5 0 0 1 1.5 1.5v14a1.5 1.5 0 0 1-1.5 1.5H6A1.5 1.5 0 0 1 4.5 19V5A1.5 1.5 0 0 1 6 3.5Z"/><path d="m8.5 12 2.5 2.5 4.5-5"/>',
+  };
   function tabs(current) {
     const list = [['今天', showToday], ['單字', showCards], ['紀錄', showHistory]];
     return h('nav', { class: 'dock tabs', 'aria-label': '主選單' }, h('div', {}, list.map(([name, go]) =>
-      h('button', { type: 'button', 'aria-current': name === current ? 'page' : undefined, onclick: go }, name))));
+      h('button', { type: 'button', 'aria-current': name === current ? 'page' : undefined, onclick: go },
+        svg('0 0 24 24', `<g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${TAB_ICONS[name]}</g>`), name))));
   }
 
   // 批改檔只用到標題、清單、段落
@@ -973,7 +979,7 @@
         h('p', { class: 'hint' }, finished ? scoreLine(hw)
           : index > 0 ? `做到第 ${index + 1} 步，共 ${steps.length} 步。之前的作答都存好了。`
             : test ? '' : `今天有 ${contents}${ending ? `，最後${ending}` : ''}。`),
-        h('div', { class: 'stack' }, h('button', { class: `btn wide${waitingForAi ? '' : ' main'}`, type: 'button', onclick: showStep }, label)),
+        h('div', { class: finished ? 'stack' : 'stack start' }, h('button', { class: `btn wide${waitingForAi ? '' : ' main'}`, type: 'button', onclick: showStep }, label)),
         index > 0 && Tiles.bench({ count: steps.length, laid: Math.min(index, steps.length) }),
         !finished && !test && scheduleCard(false),
         late && h('details', { open: isWaiting(lesson.path) }, h('summary', {}, '不做完，直接請 AI 出今天的作業'),
@@ -985,7 +991,7 @@
       const begin = h('button', { class: 'btn main wide', type: 'button', onclick: () => guarded(begin, startTest) }, '開始程度測驗');
       parts.push(h('header', { class: 'title' }, h('h1', { class: 'prompt zh' }, '先找出你的程度')),
         h('p', { class: 'lead' }, '第一份不是一般的作業，而是程度測驗。AI 會依結果出適合你的題目。'),
-        journey(), h('div', { class: 'stack' }, begin));
+        journey(), h('div', { class: 'stack start' }, begin));
     } else {
       const early = new Date().getHours() < 6;
       parts.push(h('div', { class: 'empty' }, h('h1', { class: 'prompt zh' }, '今天的作業還沒出現'),
