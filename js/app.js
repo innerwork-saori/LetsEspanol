@@ -999,9 +999,9 @@
         test && !finished && journey(),
         waitingForAi && aiPanel('test'),
         (finished || index > 0) && h('p', { class: 'hint' }, finished ? scoreLine(hw)
-          : `做到第 ${index + 1} 步，共 ${steps.length} 步。之前的作答都存好了。`),
+          : `${test ? `做到第 ${index + 1} 步，共 ${steps.length} 步。` : ''}之前的作答都存好了。`),
         h('div', { class: finished ? 'stack' : 'stack start' }, h('button', { class: `btn wide${waitingForAi ? '' : ' main'}`, type: 'button', onclick: showStep }, label)),
-        index > 0 && Tiles.bench({ count: steps.length, laid: Math.min(index, steps.length) }),
+        index > 0 && (finished || test) && Tiles.bench({ count: steps.length, laid: Math.min(index, steps.length) }),
         !finished && !test && scheduleCard(false),
         late && h('details', { open: isWaiting(lesson.path) }, h('summary', {}, '不做完，直接請 AI 出今天的作業'),
           h('p', { class: 'hint' }, 'AI 會批改已經寫的部分，沒寫的就跳過。'), aiPanel('daily')),
