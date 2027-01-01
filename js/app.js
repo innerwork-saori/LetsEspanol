@@ -812,8 +812,9 @@
   }
 
   // ---- 分頁：今天、單字、紀錄 ----
+  const PETALS = '<path d="M4 12a4.6 4.6 0 1 1 8-8 4.6 4.6 0 1 1 8 8 4.6 4.6 0 1 1-8 8 4.6 4.6 0 1 1-8-8Z"/>';
   const TAB_ICONS = {
-    今天: '<path d="M4 12a4.6 4.6 0 1 1 8-8 4.6 4.6 0 1 1 8 8 4.6 4.6 0 1 1-8 8 4.6 4.6 0 1 1-8-8Z"/><circle cx="12" cy="12" r="3"/>',
+    今天: `${PETALS}<circle cx="12" cy="12" r="3"/>`,
     單字: '<path d="M8 4h11a1.5 1.5 0 0 1 1.5 1.5V16"/><rect x="3.5" y="7.5" width="13.5" height="12.5" rx="1.5"/><path d="M7 12h6.5M7 15.5h4"/>',
     紀錄: '<path d="M6 3.5h12a1.5 1.5 0 0 1 1.5 1.5v14a1.5 1.5 0 0 1-1.5 1.5H6A1.5 1.5 0 0 1 4.5 19V5A1.5 1.5 0 0 1 6 3.5Z"/><path d="m8.5 12 2.5 2.5 4.5-5"/>',
   };
@@ -949,6 +950,32 @@
     return h('details', { class: 'feedback-card', open }, h('summary', {}, title), renderNotes(feedback.text));
   }
 
+  // 今天的內容，照作答順序一個單元一列。順序由 steps 決定，才會和實際作答一致
+  function unitList({ hw, steps, index }) {
+    const count = (block) => hw.questions.filter((q) => q.block === block).length;
+    const groups = { 複習: 'drill', 新單字: 'learn', 動詞: 'learn', 練習: 'drill', 閱讀: 'read', 跟讀: 'speak', 口說: 'speak' };
+    const byKind = { word: '新單字', verb: '動詞', reading: '閱讀', shadow: '跟讀', speaking: '口說' };
+    const nameOf = (s) => {
+      if (s.kind !== 'question') return byKind[s.kind];
+      const { block } = hw.questions.find((q) => q.id === s.id);
+      return ['複習', '閱讀'].includes(block) ? block : '練習';
+    };
+    const names = steps.map(nameOf);
+    const amounts = {
+      複習: () => `${count('複習')} 題`, 新單字: () => `${hw.words.length} 個`, 動詞: () => `${hw.verbs.length} 個`,
+      練習: () => `${names.filter((n) => n === '練習').length} 題`,
+      閱讀: () => [hw.reading && '短文', count('閱讀') && `${count('閱讀')} 題`].filter(Boolean).join('和 '),
+      跟讀: () => `${Markdown.shadowLines(hw).length} 句`, 口說: () => '聊一段',
+    };
+    return h('ol', { class: 'units', 'aria-label': '今天的內容' }, [...new Set(names)].map((name) => {
+      const done = names.lastIndexOf(name) < index;
+      const now = index > 0 && names[index] === name;
+      const mark = svg('0 0 24 24', `${PETALS}${done ? '<path class="check" d="m8 12.2 2.8 2.8 5.2-5.8"/>' : '<circle cx="12" cy="12" r="3"/>'}`);
+      return h('li', { class: `${groups[name]}${done ? ' done' : ''}`, 'aria-current': now ? 'step' : undefined },
+        mark, h('strong', {}, name), now && h('small', {}, '做到這裡'), h('span', { class: 'amount' }, done ? '做完了' : amounts[name]()));
+    }));
+  }
+
   function todayParts(date, feedback, needsTest) {
     const test = lesson && isTest(lesson.hw);
     const parts = [street(), h('div', { class: 'topline' }, h('span', {}, niceDate(date)),
@@ -957,28 +984,22 @@
       const { hw, steps, index } = lesson;
       const finished = index >= steps.length;
       const late = !test && isLate();
-      const review = hw.questions.filter((q) => q.block === '複習').length;
-      const reading = hw.questions.filter((q) => q.block === '閱讀').length;
       const intro = Markdown.scan(lesson.text);
       const lead = intro.lines.slice(intro.metaEnd + 1, intro.sections[0] ? intro.sections[0].start : undefined)
         .filter((l) => l.trim() && !l.startsWith('# ')).join(' ');
       const label = finished ? (test ? '看測驗結果' : '看今天的結果') : `${index > 0 ? '繼續' : '開始'}${test ? '程度測驗' : '作業'}`;
       const waitingForAi = test && finished;
-      const contents = [[review, '題複習'], [hw.words.length, '個新單字'], [hw.verbs.length, '個動詞'], [hw.questions.length - review - reading, '題練習']]
-        .filter(([n]) => n).map(([n, unit]) => `${n} ${unit}`).join('、');
-      const shadow = Markdown.shadowLines(hw).length;
-      const ending = [hw.reading && `讀一篇短文${reading ? `（${reading} 題）` : ''}`, shadow && `跟讀 ${shadow} 句`, hw.speaking && '開口聊一段'].filter(Boolean).join('、');
       parts.push(
         late && h('p', { class: 'tip' }, `這是${niceDate(lesson.date)}還沒做完的作業。${beforeSchedule()
           ? '早上 6 點會批改它，並換成今天的新作業，請在那之前做完。' : '可以先做完，今天的作業出現後就會換成新的。'}`),
         h('header', { class: 'title' }, es(hw.title, 'h1'), h('p', {}, hw.meta['主題'])),
         h('p', { class: 'lead' }, !test ? lead : finished ? '測驗做完了，接著請 AI 批改。' : '開始之前，先用 15 題找出你的程度。'),
+        !test && !finished && unitList(lesson),
         feedback && !finished && feedbackCard(feedback, index === 0),
         test && !finished && journey(),
         waitingForAi && aiPanel('test'),
-        h('p', { class: 'hint' }, finished ? scoreLine(hw)
-          : index > 0 ? `做到第 ${index + 1} 步，共 ${steps.length} 步。之前的作答都存好了。`
-            : test ? '' : `今天有 ${contents}${ending ? `，最後${ending}` : ''}。`),
+        (finished || index > 0) && h('p', { class: 'hint' }, finished ? scoreLine(hw)
+          : `做到第 ${index + 1} 步，共 ${steps.length} 步。之前的作答都存好了。`),
         h('div', { class: finished ? 'stack' : 'stack start' }, h('button', { class: `btn wide${waitingForAi ? '' : ' main'}`, type: 'button', onclick: showStep }, label)),
         index > 0 && Tiles.bench({ count: steps.length, laid: Math.min(index, steps.length) }),
         !finished && !test && scheduleCard(false),

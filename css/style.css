@@ -118,8 +118,22 @@ summary { cursor: pointer; padding: .5rem 0; }
 .tabs svg { width: 1.5rem; height: 1.5rem; }
 
 /* 開始作業：原本的位置在畫面外時，停在主選單上方 */
-.start { position: sticky; bottom: calc(4rem + env(safe-area-inset-bottom)); z-index: 1; margin: 0 -1.125rem; padding: .75rem 1.125rem 1.25rem; background: var(--wall); }
+.start { position: sticky; bottom: calc(4rem + env(safe-area-inset-bottom)); z-index: 1; margin: 0 -1.125rem; padding: .75rem 1.125rem 1.25rem; background: linear-gradient(#f4f0eb00, var(--wall) .75rem); }
 html:has(.start) { scroll-padding-bottom: 10.5rem; }
+
+/* 今天的內容：底色分成記、練、讀、說，避開答對的綠和答錯的橘 */
+.units { list-style: none; margin: 1rem 0 0; padding: 0; display: grid; gap: .25rem; }
+.units li { display: flex; align-items: center; gap: .625rem; min-height: 2.375rem; padding: .25rem .875rem .25rem .625rem; border-radius: 6px; }
+.units .learn { background: #ecd8d5; }
+.units .drill { background: #dcd7e8; }
+.units .read { background: #cddcec; }
+.units .speak { background: #c6dee1; }
+.units svg { flex: none; width: 1.5rem; height: 1.5rem; fill: none; stroke: var(--sea); stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+.units .done svg { fill: var(--sea); }
+.units .done .check { fill: none; stroke: #fff; stroke-width: 2.2; }
+.units small { font-size: .875rem; font-weight: 600; }
+.units .amount { margin-left: auto; }
+.units [aria-current] { background: var(--glaze); box-shadow: inset 0 0 0 2px var(--sea); }
 
 /* 單字與動詞 */
 .word-head { display: flex; align-items: center; gap: .9rem; }
